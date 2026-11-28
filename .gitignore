@@ -9,3 +9,5 @@ supabase/.temp/
 tmp/
 .DS_Store
 supabase/seed.local.sql
+# Studio saves SQL Editor queries here; they can hold real data.
+supabase/snippets/

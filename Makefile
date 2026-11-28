@@ -1,4 +1,8 @@
-.PHONY: all install audit dev dev-stop stop clean realclean build format format-check test check-personal-data check-secrets db-start db-stop db-reset db-test db-advisors ci-db ci
+.PHONY: all install audit dev dev-stop stop clean realclean build format format-check test check-personal-data check-secrets db-start db-stop db-reset db-test db-advisors db-link db-push-dry-run db-push ci-db ci
+
+# The production Supabase project (raptacon-website, org Raptacon). Not a
+# secret: it's part of the project's public URL.
+SUPABASE_PROJECT_REF = npvxwlngdhhfvwcnxqpm
 
 # No usage data sent to Astro from local runs or CI.
 export ASTRO_TELEMETRY_DISABLED = 1
@@ -65,6 +69,18 @@ db-test:
 # Supabase's security and performance checks; fails on any warning.
 db-advisors:
 	npm run --silent db:advisors
+
+# Production database. db-link once per machine (after npx supabase login; asks
+# for the database password from 1Password). db-push-dry-run lists the
+# migrations a push would apply; db-push applies them to production.
+db-link:
+	npx supabase link --project-ref $(SUPABASE_PROJECT_REF)
+
+db-push-dry-run:
+	npx supabase db push --dry-run
+
+db-push:
+	npx supabase db push
 
 # CI's database job: apply migrations and seed to a fresh local database, then
 # the tests and advisors. Needs Docker.

@@ -17,6 +17,10 @@ insert into public.account_links (auth_user_id, person_id) values
   ('bbbbbbbb-0000-4000-8000-000000000004', 'aaaaaaaa-0000-4000-8000-000000000004'),
   ('bbbbbbbb-0000-4000-8000-000000000005', 'aaaaaaaa-0000-4000-8000-000000000005');
 
+-- Everyone in the database, counted before switching roles (a local
+-- seed.local.sql adds people on a developer's machine).
+select set_config('test.people', (select count(*)::text from public.people), true);
+
 -- Every table the API exposes has row-level security, including tables added
 -- later, and signed-out visitors have no privileges on any of them.
 select is_empty(
@@ -77,7 +81,7 @@ reset role;
 -- A parent who mentors sees everyone, through the mentor membership.
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "bbbbbbbb-0000-4000-8000-000000000004", "role": "authenticated"}';
-select results_eq('select count(*)::int from public.people', array[6], 'parent and mentor: sees everyone');
+select results_eq('select count(*)::text from public.people', array[current_setting('test.people')], 'parent and mentor: sees everyone');
 select results_eq(
   $$select kind::text from public.memberships where person_id = 'aaaaaaaa-0000-4000-8000-000000000004' order by 1$$,
   array['mentor', 'parent'],
@@ -88,7 +92,7 @@ reset role;
 -- A mentor sees everyone; an inactive mentor doesn't.
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "bbbbbbbb-0000-4000-8000-000000000005", "role": "authenticated"}';
-select results_eq('select count(*)::int from public.people', array[6], 'mentor: sees everyone');
+select results_eq('select count(*)::text from public.people', array[current_setting('test.people')], 'mentor: sees everyone');
 select results_eq('select count(*)::int from public.role_holders', array[2], 'mentor: sees all role holders');
 reset role;
 update public.people set status = 'inactive' where id = 'aaaaaaaa-0000-4000-8000-000000000005';
