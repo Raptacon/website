@@ -2,7 +2,7 @@
 -- Starts from the invented seed people; everything rolls back at the end.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(17);
 
 -- Only the service role may sync.
 set local role authenticated;
@@ -95,8 +95,44 @@ select results_eq(
   'sign-in keys are lowercased, and ambiguous ones are left out'
 );
 
--- A broken payload changes nothing.
+-- New links are reported once. Avery's was reported by the sync above;
+-- Morgan links now.
+insert into auth.users (id, email, email_confirmed_at) values
+  ('bbbbbbbb-0000-4000-8000-000000000003', 'morgan.quinn@example.com', now());
+insert into public.account_links (auth_user_id, person_id, matched_kind, matched_value) values
+  ('bbbbbbbb-0000-4000-8000-000000000003', 'aaaaaaaa-0000-4000-8000-000000000003', 'email', 'morgan.quinn@example.com');
+select set_config('test.payload', $${
+  "people": [
+    {"roster_key": "student:avery-quinn", "display_name": "Avery Q.", "status": "active"},
+    {"roster_key": "adult:morgan-quinn", "display_name": "Morgan Quinn", "status": "active"},
+    {"roster_key": "adult:drew-lee", "display_name": "Drew Lee", "status": "active"}
+  ]
+}$$, true);
 set local role service_role;
+select is(
+  public.sync_roster(current_setting('test.payload')::jsonb) -> 'new_links',
+  '[{"roster_key": "adult:morgan-quinn", "kind": "email", "value": "morgan.quinn@example.com"}]'::jsonb,
+  'reports a link made since the last sync'
+);
+select is(
+  public.sync_roster(current_setting('test.payload')::jsonb) -> 'new_links',
+  '[]'::jsonb,
+  'reports each link only once'
+);
+
+-- A payload with no people would mark everyone inactive; it's refused.
+select throws_ok(
+  $$select public.sync_roster('{"people": []}'::jsonb)$$,
+  'P0001', 'no people sent',
+  'refuses a payload with no people'
+);
+select throws_ok(
+  $$select public.sync_roster('{}'::jsonb)$$,
+  'P0001', 'no people sent',
+  'refuses a payload without a people list'
+);
+
+-- A broken payload changes nothing.
 select throws_ok(
   $$select public.sync_roster('{"people": [{"roster_key": "adult:morgan-quinn", "display_name": "Morgan Quinn"}], "memberships": [{"roster_key": "adult:morgan-quinn", "kind": "captain"}]}'::jsonb)$$,
   '22P02', null,

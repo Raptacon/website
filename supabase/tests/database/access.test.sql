@@ -2,7 +2,7 @@
 -- invented people in supabase/seed.sql; everything rolls back at the end.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(27);
 
 -- Sign-in accounts for the seed people (uuids b...: accounts, a...: people).
 insert into auth.users (id, email, email_confirmed_at) values
@@ -156,6 +156,30 @@ select is(
   'aaaaaaaa-0000-4000-8000-000000000006'::uuid,
   'email: a confirmed email links'
 );
+reset role;
+
+-- A link records what matched, for the #roster-review announcement.
+select results_eq(
+  $$select matched_kind || ':' || matched_value || ' ' || (announced_at is null)::text
+    from public.account_links where auth_user_id = 'bbbbbbbb-0000-4000-8000-000000000010'$$,
+  array['github:example-jordan true'],
+  'a new link records the matching key and is not yet announced'
+);
+
+-- One account per person: a second GitHub account with Jordan's username
+-- (a different GitHub account ID) doesn't link.
+insert into auth.users (id, email) values
+  ('bbbbbbbb-0000-4000-8000-000000000013', 'second@users.noreply.github.com');
+insert into auth.identities (provider_id, user_id, identity_data, provider) values
+  ('9003', 'bbbbbbbb-0000-4000-8000-000000000013', '{"user_name": "example-jordan", "sub": "9003"}', 'github');
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "bbbbbbbb-0000-4000-8000-000000000013", "role": "authenticated"}';
+select throws_ok(
+  'select public.link_my_account()',
+  'P0001', 'already linked',
+  'one account per person: a second account for a linked person is refused'
+);
+select is_empty('select 1 from public.people', 'one account per person: the second account sees nobody');
 reset role;
 
 select * from finish();

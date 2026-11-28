@@ -48,6 +48,12 @@ import Base from "../../layouts/Base.astro";
     // First sign-in links the account to its roster person; later calls
     // return the same person.
     const { data: personId, error } = await supabase.rpc("link_my_account");
+    if (error?.message === "already linked") {
+      greeting.textContent =
+        "You're on the roster, but another account is already linked to you. Sign in the way you did before, or ask a lead mentor to remove the old link.";
+      show("in");
+      return;
+    }
     if (error) {
       show("in", `Sign-in worked, but linking failed: ${error.message}`);
       return;
