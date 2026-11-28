@@ -1,4 +1,4 @@
-.PHONY: all install audit dev dev-stop stop clean build format format-check test check-personal-data check-secrets db-start db-stop db-reset ci
+.PHONY: all install audit dev dev-stop stop clean realclean build format format-check test check-personal-data check-secrets db-start db-stop db-reset ci
 
 # No usage data sent to Astro from local runs or CI.
 export ASTRO_TELEMETRY_DISABLED = 1
@@ -27,6 +27,13 @@ stop: dev-stop db-stop
 # Stop everything, then remove build output. Keeps node_modules.
 clean: stop
 	rm -rf dist .astro
+
+# Back to a fresh clone: also deletes node_modules, the local Supabase
+# database (its Docker volumes) and CLI state. Keeps .env, which isn't in git.
+# Run make install afterwards.
+realclean: clean
+	-npm run --silent db:wipe
+	rm -rf node_modules supabase/.temp supabase/.branches
 
 build:
 	npm run build

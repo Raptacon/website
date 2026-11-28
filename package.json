@@ -13,6 +13,7 @@
     "test": "node --test \"test/**/*.test.mjs\"",
     "db:start": "supabase start",
     "db:stop": "supabase stop",
+    "db:wipe": "supabase stop --no-backup",
     "db:reset": "supabase db reset",
     "audit": "npm audit signatures && npm audit --audit-level=high"
   },
