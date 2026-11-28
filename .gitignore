@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.astro/
+.env
+.env.*
+!.env.example
+supabase/.branches/
+supabase/.temp/
+tmp/
+.DS_Store

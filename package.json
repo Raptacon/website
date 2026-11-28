@@ -1,0 +1,9 @@
+{
+  "name": "raptacon-website",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check:personal-data": "node scripts/check-personal-data.mjs",
+    "test": "node --test \"test/**/*.test.mjs\""
+  }
+}
