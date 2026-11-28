@@ -1,4 +1,4 @@
-.PHONY: all install audit dev dev-stop stop clean realclean build format format-check test check-personal-data check-secrets db-start db-start-database db-stop db-reset db-test db-advisors db-link db-push-dry-run db-push ci-db ci
+.PHONY: all install audit dev dev-stop stop clean realclean build format format-check test check-personal-data check-secrets db-start db-start-database db-stop db-reset db-test db-advisors db-link db-push-dry-run db-push db-advisors-remote ci-db ci
 
 # The production Supabase project (raptacon-website, org Raptacon). Not a
 # secret: it's part of the project's public URL.
@@ -77,15 +77,20 @@ db-advisors:
 
 # Production database. db-link once per machine (after npx supabase login; asks
 # for the database password from 1Password). db-push-dry-run lists the
-# migrations a push would apply; db-push applies them to production.
+# migrations a push would apply; db-push applies them to production (it asks
+# first; PUSH_FLAGS=--yes skips the question).
 db-link:
 	npx supabase link --project-ref $(SUPABASE_PROJECT_REF)
 
 db-push-dry-run:
-	npx supabase db push --dry-run
+	npx supabase db push --remote --dry-run
 
 db-push:
-	npx supabase db push
+	npx supabase db push --remote $(PUSH_FLAGS)
+
+# Supabase's security and performance checks on production (run after db-push).
+db-advisors-remote:
+	npm run --silent db:advisors:remote
 
 # CI's database job: apply migrations and seed to a fresh local database, then
 # the tests and advisors. Needs Docker.

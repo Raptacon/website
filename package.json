@@ -18,6 +18,7 @@
     "db:reset": "supabase db reset",
     "db:test": "supabase test db",
     "db:advisors": "supabase db advisors --fail-on warn",
+    "db:advisors:remote": "supabase db advisors --remote --fail-on warn",
     "audit": "npm audit signatures && npm audit --audit-level=high"
   },
   "dependencies": {
