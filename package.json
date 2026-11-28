@@ -12,6 +12,7 @@
     "check:personal-data": "node scripts/check-personal-data.mjs",
     "test": "node --test \"test/**/*.test.mjs\"",
     "db:start": "supabase start",
+    "db:start:database": "supabase db start",
     "db:stop": "supabase stop",
     "db:wipe": "supabase stop --no-backup",
     "db:reset": "supabase db reset",

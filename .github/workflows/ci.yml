@@ -2,9 +2,11 @@
 # secret scan over the full history, and the site build.
 name: ci
 
+# Pull requests, and pushes to main. (Pushes to other branches are covered by
+# their pull request, so each change runs once.)
 on:
   push:
-    branches: ["**"]
+    branches: [main]
   pull_request:
 
 permissions:
@@ -44,5 +46,5 @@ jobs:
           node-version-file: .tool-versions
           cache: npm
       - run: make install
-      - run: make db-start
+      - run: make db-start-database
       - run: make ci-db

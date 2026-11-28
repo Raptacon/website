@@ -1,4 +1,4 @@
-.PHONY: all install audit dev dev-stop stop clean realclean build format format-check test check-personal-data check-secrets db-start db-stop db-reset db-test db-advisors db-link db-push-dry-run db-push ci-db ci
+.PHONY: all install audit dev dev-stop stop clean realclean build format format-check test check-personal-data check-secrets db-start db-start-database db-stop db-reset db-test db-advisors db-link db-push-dry-run db-push ci-db ci
 
 # The production Supabase project (raptacon-website, org Raptacon). Not a
 # secret: it's part of the project's public URL.
@@ -54,6 +54,11 @@ test:
 # Local Supabase in Docker (database, sign-in, Studio on http://127.0.0.1:54323).
 db-start:
 	npm run db:start
+
+# Only the database container: enough for db-reset, db-test and db-advisors,
+# and far fewer image downloads (CI uses this).
+db-start-database:
+	npm run db:start:database
 
 db-stop:
 	-npm run --silent db:stop
