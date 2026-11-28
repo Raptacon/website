@@ -2,7 +2,7 @@
 -- Starts from the invented seed people; everything rolls back at the end.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(19);
 
 -- Only the service role may sync.
 set local role authenticated;
@@ -101,6 +101,11 @@ insert into auth.users (id, email, email_confirmed_at) values
   ('bbbbbbbb-0000-4000-8000-000000000003', 'morgan.quinn@example.com', now());
 insert into public.account_links (auth_user_id, person_id, matched_kind, matched_value) values
   ('bbbbbbbb-0000-4000-8000-000000000003', 'aaaaaaaa-0000-4000-8000-000000000003', 'email', 'morgan.quinn@example.com');
+-- A second GitHub account was refused for Avery.
+insert into auth.users (id, email) values
+  ('bbbbbbbb-0000-4000-8000-000000000013', 'second@users.noreply.github.com');
+insert into public.link_refusals (auth_user_id, person_id, matched_kind, matched_value, provider_account_id, attempts) values
+  ('bbbbbbbb-0000-4000-8000-000000000013', 'aaaaaaaa-0000-4000-8000-000000000001', 'github', 'example-avery', '9003', 2);
 select set_config('test.payload', $${
   "people": [
     {"roster_key": "student:avery-quinn", "display_name": "Avery Q.", "status": "active"},
@@ -109,15 +114,27 @@ select set_config('test.payload', $${
   ]
 }$$, true);
 set local role service_role;
+select set_config('test.first', public.sync_roster(current_setting('test.payload')::jsonb)::text, true);
+select set_config('test.second', public.sync_roster(current_setting('test.payload')::jsonb)::text, true);
 select is(
-  public.sync_roster(current_setting('test.payload')::jsonb) -> 'new_links',
+  current_setting('test.first')::jsonb -> 'new_links',
   '[{"roster_key": "adult:morgan-quinn", "kind": "email", "value": "morgan.quinn@example.com"}]'::jsonb,
   'reports a link made since the last sync'
 );
 select is(
-  public.sync_roster(current_setting('test.payload')::jsonb) -> 'new_links',
+  current_setting('test.first')::jsonb -> 'refused_links',
+  '[{"roster_key": "student:avery-quinn", "kind": "github", "value": "example-avery", "provider_account_id": "9003", "attempts": 2}]'::jsonb,
+  'reports a refused second account'
+);
+select is(
+  current_setting('test.second')::jsonb -> 'new_links',
   '[]'::jsonb,
   'reports each link only once'
+);
+select is(
+  current_setting('test.second')::jsonb -> 'refused_links',
+  '[]'::jsonb,
+  'reports each refusal only once'
 );
 
 -- A payload with no people would mark everyone inactive; it's refused.

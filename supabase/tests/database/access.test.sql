@@ -2,7 +2,7 @@
 -- invented people in supabase/seed.sql; everything rolls back at the end.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(27);
+select plan(29);
 
 -- Sign-in accounts for the seed people (uuids b...: accounts, a...: people).
 insert into auth.users (id, email, email_confirmed_at) values
@@ -109,7 +109,7 @@ reset role;
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "bbbbbbbb-0000-4000-8000-000000000009", "role": "authenticated"}';
 select is_empty('select 1 from public.people', 'not on the roster: sees nobody');
-select is(public.link_my_account(), null::uuid, 'not on the roster: link finds no one');
+select is((public.link_my_account() ->> 'person_id')::uuid, null::uuid, 'not on the roster: link finds no one');
 reset role;
 
 -- Linking by GitHub uses the identity GitHub provides, not editable metadata.
@@ -122,7 +122,7 @@ insert into auth.identities (provider_id, user_id, identity_data, provider) valu
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "bbbbbbbb-0000-4000-8000-000000000010", "role": "authenticated"}';
 select is(
-  public.link_my_account(),
+  (public.link_my_account() ->> 'person_id')::uuid,
   'aaaaaaaa-0000-4000-8000-000000000002'::uuid,
   'GitHub: links by the GitHub username, ignoring case'
 );
@@ -135,7 +135,7 @@ reset role;
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "bbbbbbbb-0000-4000-8000-000000000011", "role": "authenticated"}';
 select is(
-  public.link_my_account(),
+  (public.link_my_account() ->> 'person_id')::uuid,
   null::uuid,
   'GitHub: a username typed into user_metadata does not link'
 );
@@ -146,13 +146,13 @@ insert into auth.users (id, email, email_confirmed_at) values
   ('bbbbbbbb-0000-4000-8000-000000000012', 'sam.ortiz@example.com', null);
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "bbbbbbbb-0000-4000-8000-000000000012", "role": "authenticated"}';
-select is(public.link_my_account(), null::uuid, 'email: an unconfirmed email does not link');
+select is((public.link_my_account() ->> 'person_id')::uuid, null::uuid, 'email: an unconfirmed email does not link');
 reset role;
 update auth.users set email_confirmed_at = now() where id = 'bbbbbbbb-0000-4000-8000-000000000012';
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "bbbbbbbb-0000-4000-8000-000000000012", "role": "authenticated"}';
 select is(
-  public.link_my_account(),
+  (public.link_my_account() ->> 'person_id')::uuid,
   'aaaaaaaa-0000-4000-8000-000000000006'::uuid,
   'email: a confirmed email links'
 );
@@ -174,13 +174,21 @@ insert into auth.identities (provider_id, user_id, identity_data, provider) valu
   ('9003', 'bbbbbbbb-0000-4000-8000-000000000013', '{"user_name": "example-jordan", "sub": "9003"}', 'github');
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "bbbbbbbb-0000-4000-8000-000000000013", "role": "authenticated"}';
-select throws_ok(
-  'select public.link_my_account()',
-  'P0001', 'already linked',
+select is(
+  public.link_my_account(),
+  '{"person_id": null, "status": "already_linked"}'::jsonb,
   'one account per person: a second account for a linked person is refused'
 );
+select public.link_my_account();
 select is_empty('select 1 from public.people', 'one account per person: the second account sees nobody');
+select throws_ok('select * from public.link_refusals', '42501', null, 'signed in: cannot read link refusals');
 reset role;
+select results_eq(
+  $$select matched_kind || ':' || matched_value || ' ' || provider_account_id || ' ' || attempts
+    from public.link_refusals where auth_user_id = 'bbbbbbbb-0000-4000-8000-000000000013'$$,
+  array['github:example-jordan 9003 2'],
+  'a refused account is recorded once, with its GitHub ID and attempt count'
+);
 
 select * from finish();
 rollback;
