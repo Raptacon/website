@@ -33,3 +33,16 @@ jobs:
           rm gitleaks.tar.gz
       - run: make install
       - run: make ci
+
+  # Migrations, access-rule tests and Supabase's advisors on a local database.
+  database:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .tool-versions
+          cache: npm
+      - run: make install
+      - run: make db-start
+      - run: make ci-db

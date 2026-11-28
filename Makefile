@@ -1,4 +1,4 @@
-.PHONY: all install audit dev dev-stop stop clean realclean build format format-check test check-personal-data check-secrets db-start db-stop db-reset ci
+.PHONY: all install audit dev dev-stop stop clean realclean build format format-check test check-personal-data check-secrets db-start db-stop db-reset db-test db-advisors ci-db ci
 
 # No usage data sent to Astro from local runs or CI.
 export ASTRO_TELEMETRY_DISABLED = 1
@@ -57,6 +57,18 @@ db-stop:
 # Rebuild the local database from supabase/migrations and supabase/seed.sql.
 db-reset:
 	npm run db:reset
+
+# Database tests (supabase/tests): who can see whom. Needs make db-start.
+db-test:
+	npm run db:test
+
+# Supabase's security and performance checks; fails on any warning.
+db-advisors:
+	npm run --silent db:advisors
+
+# CI's database job: apply migrations and seed to a fresh local database, then
+# the tests and advisors. Needs Docker.
+ci-db: db-reset db-test db-advisors
 
 # Real people's data never goes in this public repo.
 check-personal-data:

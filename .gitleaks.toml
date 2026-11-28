@@ -1,0 +1,16 @@
+# Default rules, plus skipping gitignored local files in the working-tree scan
+# (local Supabase writes its demo keys to supabase/.temp; .env holds your own
+# keys). The history scan is unaffected: these paths are never committed.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "gitignored local files"
+paths = [
+  '''^supabase/\.temp/''',
+  '''^supabase/\.branches/''',
+  '''^node_modules/''',
+  '''^dist/''',
+  '''^\.astro/''',
+  '''^\.env$''',
+]
