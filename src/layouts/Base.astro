@@ -23,9 +23,13 @@ const { title, description = "FRC Team 3200 Raptacon" } = Astro.props;
         <span class="mark" set:html={mark} />
         <span>Raptacon 3200</span>
       </a>
-      <nav><a href="/members/">Members</a></nav>
+      <nav>
+        <a href="/members/">Members</a>
+      </nav>
     </header>
-    <main><slot /></main>
+    <main>
+      <slot />
+    </main>
     <footer>
       <p>
         FRC Team 3200 · Supporting the team?
