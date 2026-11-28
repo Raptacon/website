@@ -1,0 +1,5 @@
+brand-kit/
+dist/
+.astro/
+package-lock.json
+supabase/.temp/

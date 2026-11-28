@@ -1,0 +1,21 @@
+/* Brand colour from the brand kit; neutrals lean slightly green. */
+:root {
+  --green: #84ec5c;
+  --green-ink: #2f6b17;
+  --ink: #131611;
+  --muted: #5b6356;
+  --paper: #f7f9f5;
+  --line: #dde3d8;
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --green-ink: #84ec5c;
+    --ink: #e9eee5;
+    --muted: #a3ad9c;
+    --paper: #10130e;
+    --line: #2a3125;
+    color-scheme: dark;
+  }
+}

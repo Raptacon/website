@@ -1,0 +1,78 @@
+---
+import "../styles/tokens.css";
+import mark from "../../brand-kit/logo/raptor-mark.svg?raw";
+
+interface Props {
+  title: string;
+  description?: string;
+}
+const { title, description = "FRC Team 3200 Raptacon" } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <title>{title}</title>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="/">
+        <span class="mark" set:html={mark} />
+        <span>Raptacon 3200</span>
+      </a>
+      <nav><a href="/members/">Members</a></nav>
+    </header>
+    <main><slot /></main>
+    <footer>
+      <p>
+        FRC Team 3200 · Supporting the team?
+        <a href="https://raptacon.org">Raptacon Boosters</a>
+      </p>
+    </footer>
+  </body>
+</html>
+
+<style is:global>
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 16px/1.6 var(--font-body);
+  }
+  header,
+  main,
+  footer {
+    max-width: 60rem;
+    margin: 0 auto;
+    padding: 1rem max(16px, env(safe-area-inset-left));
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--line);
+  }
+  a {
+    color: var(--green-ink);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-weight: 700;
+    text-decoration: none;
+    color: var(--ink);
+  }
+  .mark svg {
+    width: 2rem;
+    height: 2rem;
+    fill: currentColor;
+  }
+  footer {
+    color: var(--muted);
+    border-top: 1px solid var(--line);
+  }
+</style>

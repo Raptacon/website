@@ -1,10 +1,55 @@
-.PHONY: all test check-personal-data check-secrets ci
+.PHONY: all install audit dev dev-stop stop clean build format format-check test check-personal-data check-secrets db-start db-stop db-reset ci
 
-# Local: everything CI runs.
-all: ci
+# No usage data sent to Astro from local runs or CI.
+export ASTRO_TELEMETRY_DISABLED = 1
+
+# Local: format, then everything CI runs.
+all: format ci
+
+install:
+	npm ci
+
+# Registry signatures and provenance for every installed package, then known
+# vulnerabilities.
+audit:
+	npm run --silent audit
+
+# Dev server on http://localhost:4321; it keeps running in the background.
+dev:
+	npm run dev
+
+dev-stop:
+	-npm run --silent dev:stop
+
+# Stop everything running locally: the dev server and local Supabase.
+stop: dev-stop db-stop
+
+# Stop everything, then remove build output. Keeps node_modules.
+clean: stop
+	rm -rf dist .astro
+
+build:
+	npm run build
+
+format:
+	npm run format
+
+format-check:
+	npm run format:check
 
 test:
 	npm test
+
+# Local Supabase in Docker (database, sign-in, Studio on http://127.0.0.1:54323).
+db-start:
+	npm run db:start
+
+db-stop:
+	-npm run --silent db:stop
+
+# Rebuild the local database from supabase/migrations and supabase/seed.sql.
+db-reset:
+	npm run db:reset
 
 # Real people's data never goes in this public repo.
 check-personal-data:
@@ -17,4 +62,4 @@ check-secrets:
 	gitleaks git --redact --no-banner .
 	gitleaks dir --redact --no-banner .
 
-ci: test check-personal-data check-secrets
+ci: audit format-check test check-personal-data check-secrets build
