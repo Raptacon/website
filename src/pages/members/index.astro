@@ -4,8 +4,80 @@ import Base from "../../layouts/Base.astro";
 
 <Base title="Members · Raptacon 3200">
   <h1>Members</h1>
-  <p>
-    Sign in to see your skills, hours, onboarding and orders. Sign-in isn't open
-    yet.
-  </p>
+
+  <section id="signed-out" hidden>
+    <p>Sign in to see your skills, hours, onboarding and orders.</p>
+    <button id="sign-in" type="button">Sign in with GitHub</button>
+  </section>
+
+  <section id="signed-in" hidden>
+    <p id="greeting"></p>
+    <button id="sign-out" type="button">Sign out</button>
+  </section>
+
+  <p id="status" role="status">Checking whether you're signed in…</p>
 </Base>
+
+<script>
+  import { supabase } from "../../lib/supabase";
+
+  const signedOut = document.getElementById("signed-out")!;
+  const signedIn = document.getElementById("signed-in")!;
+  const greeting = document.getElementById("greeting")!;
+  const status = document.getElementById("status")!;
+
+  function show(section: "out" | "in", message = "") {
+    signedOut.hidden = section !== "out";
+    signedIn.hidden = section !== "in";
+    status.textContent = message;
+  }
+
+  async function render() {
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) {
+      show("out");
+      return;
+    }
+
+    // First sign-in links the account to its roster person; later calls
+    // return the same person.
+    const { data: personId, error } = await supabase.rpc("link_my_account");
+    if (error) {
+      show("in", `Sign-in worked, but linking failed: ${error.message}`);
+      return;
+    }
+    if (!personId) {
+      greeting.textContent =
+        "We couldn't find you on the roster. Sign up with the team first, using the same GitHub username.";
+      show("in");
+      return;
+    }
+
+    const { data: person } = await supabase
+      .from("people")
+      .select("display_name")
+      .eq("id", personId)
+      .single();
+    greeting.textContent = `Hello, ${person?.display_name ?? "there"}.`;
+    show("in");
+  }
+
+  document.getElementById("sign-in")!.addEventListener("click", async () => {
+    status.textContent = "Opening GitHub…";
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "github",
+      options: { redirectTo: `${location.origin}/members/` },
+    });
+    if (error) status.textContent = `Couldn't start sign-in: ${error.message}`;
+  });
+
+  document.getElementById("sign-out")!.addEventListener("click", async () => {
+    await supabase.auth.signOut();
+    show("out", "Signed out.");
+  });
+
+  supabase.auth.onAuthStateChange((event) => {
+    if (event === "SIGNED_IN") render();
+  });
+  render();
+</script>

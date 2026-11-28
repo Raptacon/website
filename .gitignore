@@ -8,3 +8,4 @@ supabase/.branches/
 supabase/.temp/
 tmp/
 .DS_Store
+supabase/seed.local.sql
