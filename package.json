@@ -19,6 +19,7 @@
     "db:test": "supabase test db",
     "db:advisors": "supabase db advisors --fail-on warn",
     "db:advisors:remote": "supabase db advisors --remote --fail-on warn",
+    "db:counts:remote": "supabase db query --remote --read-only -f supabase/queries/counts.sql",
     "audit": "npm audit signatures && npm audit --audit-level=high"
   },
   "dependencies": {
