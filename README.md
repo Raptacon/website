@@ -4,7 +4,7 @@ The team website for FRC Team 3200 Raptacon, at raptacon.com.
 
 - **Public site:** about, robots, join, sponsors, the competition page.
 - **Members portal** (`raptacon.com/members`, also `my.raptacon.com`): students, mentors and parents sign in to see their skills, hours, onboarding and orders. Mentors sign off skills there.
-- **Backend:** Supabase (Postgres, sign-in, row-level security). The schema and access rules are migrations in `supabase/`.
+- **Backend:** Supabase (Postgres, sign-in, row-level security). The schema and access rules are migrations in `supabase/`. Diagrams of the system, schema, sign-in and access: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 Built with Astro on Cloudflare Pages. The skill catalog is a separate site, skills.raptacon.com.
 

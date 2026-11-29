@@ -1,0 +1,144 @@
+# Architecture
+
+The website is a static Astro site: public pages at `raptacon.com`, and the members portal at `raptacon.com/members`. The portal's pages call Supabase directly with the signed-in user's session; there is no server of our own. Postgres row-level security decides what each person can read, and functions in the `private` schema (which the API doesn't expose) do the few things that need more rights.
+
+The roster side (what the onboarding system sends, and when) is in [Raptacon/raptacon-onboarding-system](https://github.com/Raptacon/raptacon-onboarding-system), `docs/MEMBERS_PORTAL.md`, with the decisions in its ADR 0002 (Supabase) and ADR 0003 (who the portal trusts).
+
+## System
+
+```mermaid
+flowchart LR
+  B["Browser<br/>raptacon.com/members"] -->|"publishable key + session"| API["Supabase API<br/>(PostgREST, Auth)"]
+  B -->|"Sign in with GitHub"| GH["GitHub OAuth"]
+  GH --> API
+  API --> DB[("Postgres<br/>RLS on every table")]
+  AS["Onboarding system<br/>(Apps Script, every 15 min)"] -->|"secret key: rpc/sync_roster"| API
+  AS --> MR[("Master Roster<br/>source of truth")]
+```
+
+- **The browser** holds only the publishable key. Everything it reads goes through row-level security as the signed-in user.
+- **The sync** holds a secret key (service role) and calls `sync_roster`, the only writer of people, memberships, roles and sign-in keys.
+- **Signed-out visitors** have no privileges on any table.
+
+## Schema
+
+```mermaid
+erDiagram
+  people ||--o{ memberships : "has"
+  people ||--o{ memberships : "is the student of"
+  people ||--o{ role_holders : "holds"
+  roles ||--o{ role_holders : "held by"
+  people ||--o{ sign_in_keys : "recognised by"
+  people ||--o| account_links : "linked to one account"
+  auth_users ||--o| account_links : "links"
+  auth_users ||--o{ auth_identities : "signs in with"
+  auth_users ||--o| link_refusals : "refused"
+  people ||--o{ link_refusals : "matched"
+
+  people {
+    uuid id PK
+    text roster_key UK "HMAC of the roster's Person Key"
+    text display_name
+    text status "active or inactive"
+  }
+  memberships {
+    uuid person_id FK
+    enum kind "student, parent, mentor, volunteer"
+    uuid student_id FK "parent memberships only"
+  }
+  roles {
+    text id PK "board-treasurer, subteam-lead:programming"
+    text name
+    text category "board, lead, committee, subteam-mentor"
+  }
+  role_holders {
+    uuid person_id FK
+    text role_id FK
+  }
+  sign_in_keys {
+    text kind PK "github or email"
+    text value PK "lowercase"
+    uuid person_id FK
+  }
+  account_links {
+    uuid auth_user_id PK
+    uuid person_id UK "one account per person"
+    text matched_kind
+    text matched_value
+    timestamptz announced_at
+  }
+  link_refusals {
+    uuid auth_user_id PK
+    uuid person_id FK
+    text provider_account_id "GitHub numeric user ID"
+    int attempts
+    timestamptz announced_at
+  }
+  auth_users {
+    uuid id PK
+    text email
+  }
+  auth_identities {
+    text provider "github"
+    text provider_id "permanent account ID"
+    jsonb identity_data "user_name from GitHub"
+  }
+```
+
+- `people`, `memberships`, `roles` and `role_holders` are a read copy of the roster, replaced by each sync. People the sync no longer sends become inactive, not deleted, so their account links survive.
+- `sign_in_keys` and `link_refusals` are never readable through the API.
+- `account_links` is the only table the portal itself writes: `link_my_account()` adds a row on a person's first sign-in. Removing one is a lead-mentor action (Supabase dashboard, Table Editor).
+- An account belongs to its sign-in provider's permanent account ID (`auth.identities.provider_id`). A GitHub username freed and registered by someone else signs in as a different account, which can't link to a person who is already linked.
+
+## First sign-in
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor U as Member
+  participant W as /members page
+  participant GH as GitHub
+  participant A as Supabase Auth
+  participant L as link_my_account()
+  participant DB as Postgres
+  U->>W: Sign in with GitHub
+  W->>A: signInWithOAuth(github)
+  A->>GH: OAuth
+  GH-->>A: account ID and username
+  A-->>W: session
+  W->>L: rpc link_my_account()
+  alt account already linked
+    L-->>W: linked, person_id
+  else GitHub username (from auth.identities) matches a sign-in key
+    alt the person has no account yet
+      L->>DB: insert account_links
+      L-->>W: linked, person_id
+    else the person is linked to another account
+      L->>DB: upsert link_refusals (attempts + 1)
+      L-->>W: already_linked
+    end
+  else nothing matches
+    L-->>W: not_on_roster
+  end
+  W->>DB: select from people (as the user, through RLS)
+  DB-->>W: only the rows this person may see
+  Note over DB: The next sync reports the new link (#roster-review) or the refusal (#admin-alerts) once
+```
+
+Matching uses only values the provider vouches for: the GitHub username in `auth.identities`, never `user_metadata` (which the user can edit), and an email only once confirmed. Email sign-in is off until emailed sign-in links are built.
+
+## Who sees whom
+
+```mermaid
+flowchart TD
+  S["Signed-in user"] --> Q1{"Linked to a person?"}
+  Q1 -->|no| N["Sees nothing"]
+  Q1 -->|yes| SELF["Sees themselves"]
+  SELF --> Q2{"Active mentor?<br/>(mentor membership, person active)"}
+  Q2 -->|yes| ALL["Sees everyone"]
+  Q2 -->|no| Q3{"Parent membership?"}
+  Q3 -->|yes| KIDS["Also sees their students"]
+  Q3 -->|no| ONLY["Only themselves"]
+```
+
+The policies call `private.can_see_person()`, a security definer helper, so a policy can read memberships without recursing into memberships' own policy. The tests in `supabase/tests/database/` check each row of this chart.
