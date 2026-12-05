@@ -22,7 +22,7 @@
     "audit": "npm audit signatures && npm audit --audit-level=high"
   },
   "dependencies": {
-    "@supabase/supabase-js": "2.119.0",
+    "@supabase/supabase-js": "2.119.2",
     "astro": "7.4.12"
   },
   "devDependencies": {
