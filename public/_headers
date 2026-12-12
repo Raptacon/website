@@ -1,0 +1,15 @@
+# Response headers on Cloudflare Pages (https://developers.cloudflare.com/pages/configuration/headers/).
+# The portal keeps the Supabase session in the browser, so the policy allows
+# scripts and styles from the site only, connections to the Supabase project
+# only, and no framing. A new outside host (fonts, an API) needs an entry here.
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://npvxwlngdhhfvwcnxqpm.supabase.co; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; upgrade-insecure-requests
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Cross-Origin-Opener-Policy: same-origin
+
+# Built files have a content hash in their names: 30 days, never revalidated.
+/_astro/*
+  Cache-Control: public, max-age=2592000, immutable

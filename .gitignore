@@ -1,6 +1,8 @@
 node_modules/
 dist/
 .astro/
+# Wrangler's local state (make deploy, wrangler pages dev).
+.wrangler/
 .env
 .env.*
 !.env.example
