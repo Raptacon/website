@@ -14,6 +14,7 @@ import Base from "../../layouts/Base.astro";
 
   <section id="signed-in" hidden>
     <p id="greeting"></p>
+    <div id="progress"></div>
     <button id="sign-out" type="button">
       Sign out
     </button>
@@ -24,18 +25,292 @@ import Base from "../../layouts/Base.astro";
   </p>
 </Base>
 
+<style>
+  #progress {
+    display: grid;
+    gap: 2rem;
+    margin-block: 1.5rem 2rem;
+  }
+  #progress :global(.person) {
+    display: grid;
+    gap: 0.75rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--line);
+  }
+  #progress :global(h2) {
+    margin: 0;
+    font-size: 1.35rem;
+    text-wrap: balance;
+  }
+  #progress :global(h3) {
+    margin: 0.75rem 0 0;
+    font-size: 0.8rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  #progress :global(.hours) {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+  }
+  #progress :global(ul) {
+    display: grid;
+    gap: 0.35rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  #progress :global(li) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.6rem;
+    align-items: baseline;
+  }
+  #progress :global(.mark) {
+    flex: none;
+    width: 1.25rem;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  #progress :global(.complete .mark) {
+    color: var(--green-ink);
+  }
+  #progress :global(.meta) {
+    font-size: 0.85rem;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  #progress :global(progress) {
+    width: min(100%, 20rem);
+    accent-color: var(--green-ink);
+  }
+  #progress :global(details) {
+    padding-block: 0.25rem;
+  }
+  #progress :global(summary) {
+    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+  }
+  #progress :global(details ul) {
+    margin: 0.5rem 0 0 0.25rem;
+  }
+  #progress :global(.empty) {
+    margin: 0;
+    color: var(--muted);
+  }
+</style>
+
 <script>
   import { supabase } from "../../lib/supabase";
+  import {
+    buildProgress,
+    hoursLine,
+    memberRoles,
+    type ProgressItem,
+    type SkillItem,
+    type SkillStatus,
+  } from "../../lib/progress";
 
   const signedOut = document.getElementById("signed-out")!;
   const signedIn = document.getElementById("signed-in")!;
   const greeting = document.getElementById("greeting")!;
+  const progress = document.getElementById("progress")!;
   const status = document.getElementById("status")!;
 
   function show(section: "out" | "in", message = "") {
     signedOut.hidden = section !== "out";
     signedIn.hidden = section !== "in";
     status.textContent = message;
+  }
+
+  // Elements are built with textContent only: names and skill titles come
+  // from the roster and the catalog, and never become markup.
+  function el<K extends keyof HTMLElementTagNameMap>(
+    tag: K,
+    text = "",
+    className = "",
+  ): HTMLElementTagNameMap[K] {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+
+  function date(value: string | null): string {
+    if (!value) return "";
+    const d = new Date(value);
+    return isNaN(d.getTime())
+      ? ""
+      : d.toLocaleDateString(undefined, {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+        });
+  }
+
+  function itemRow(item: ProgressItem): HTMLLIElement {
+    const li = el("li", "", item.status);
+    const mark = { complete: "✓", in_progress: "◐", todo: "○" }[item.status];
+    li.append(el("span", mark, "mark"), el("span", item.name));
+    const meta: string[] = [];
+    if (item.status === "complete") {
+      if (item.completedAt) meta.push(date(item.completedAt));
+      if (item.verifiedBy) meta.push(`signed off by ${item.verifiedBy}`);
+    } else if (item.status === "in_progress" && item.partsTotal) {
+      meta.push(`${item.partsDone} of ${item.partsTotal} parts`);
+    } else if (item.status === "todo") {
+      meta.push("to do");
+    }
+    if (item.value) meta.push(item.value);
+    if (meta.length) li.append(el("span", meta.join(" · "), "meta"));
+    return li;
+  }
+
+  function personSection(
+    heading: string,
+    roles: string[],
+    items: SkillItem[],
+    statuses: SkillStatus[],
+    hours:
+      | {
+          season_hours: number;
+          all_time_hours: number;
+          last_checkin: string | null;
+        }
+      | undefined,
+  ): HTMLElement {
+    const section = el("section", "", "person");
+    section.append(el("h2", heading));
+    const p = buildProgress(items, statuses, roles);
+
+    const hoursText = hours
+      ? hoursLine(Number(hours.season_hours), Number(hours.all_time_hours)) +
+        (hours.last_checkin
+          ? ` · last check-in ${date(hours.last_checkin)}`
+          : "")
+      : "No check-ins yet.";
+    section.append(el("p", hoursText, "hours"));
+
+    if (p.onboarding.length) {
+      const done = p.onboarding.filter((i) => i.status === "complete").length;
+      section.append(
+        el("h3", `Onboarding · ${done} of ${p.onboarding.length}`),
+      );
+      const ul = el("ul");
+      p.onboarding.forEach((i) => ul.append(itemRow(i)));
+      section.append(ul);
+    }
+
+    if (p.baseline) {
+      section.append(el("h3", "Baseline"));
+      const bar = el("progress");
+      bar.max = p.baseline.total;
+      bar.value = p.baseline.done;
+      bar.setAttribute("aria-label", "Baseline progress");
+      section.append(
+        bar,
+        el("p", `${p.baseline.done} of ${p.baseline.total} done`, "meta"),
+      );
+      if (p.baseline.next.length) {
+        const ul = el("ul");
+        p.baseline.next.forEach((i) => ul.append(itemRow(i)));
+        section.append(ul);
+      }
+    }
+
+    section.append(el("h3", "Skill trees"));
+    if (!p.trees.length) {
+      section.append(
+        el(
+          "p",
+          "Nothing signed off yet. Skills will show here as they're signed off.",
+          "empty",
+        ),
+      );
+    }
+    p.trees.forEach((t) => {
+      const details = el("details");
+      const counts = [`${t.done} done`];
+      if (t.inProgress) counts.push(`${t.inProgress} in progress`);
+      details.append(el("summary", `${t.name} · ${counts.join(", ")}`));
+      const ul = el("ul");
+      t.items.forEach((i) => ul.append(itemRow(i)));
+      details.append(ul);
+      section.append(details);
+    });
+    return section;
+  }
+
+  // Progress for the signed-in person, and for their students if they're a
+  // parent. Row-level security decides what each query returns.
+  async function renderProgress(personId: string) {
+    progress.replaceChildren();
+    const { data: mine, error: mineError } = await supabase
+      .from("memberships")
+      .select("kind, student_id")
+      .eq("person_id", personId);
+    if (mineError) throw mineError;
+    const studentIds = (mine ?? [])
+      .filter((m) => m.kind === "parent" && m.student_id)
+      .map((m) => m.student_id as string);
+    const ids = [personId, ...studentIds];
+
+    const [people, kinds, holders, roles, items, statuses, hours] =
+      await Promise.all([
+        supabase.from("people").select("id, display_name").in("id", ids),
+        supabase
+          .from("memberships")
+          .select("person_id, kind")
+          .in("person_id", ids),
+        supabase
+          .from("role_holders")
+          .select("person_id, role_id")
+          .in("person_id", ids),
+        supabase.from("roles").select("id, category"),
+        supabase
+          .from("skill_items")
+          .select(
+            "id, name, tree_id, tree_name, sort_order, baseline, roles, required, side_quest",
+          ),
+        supabase
+          .from("skill_status")
+          .select(
+            "person_id, item_id, status, completed_at, parts_done, parts_total, value, verified_by",
+          )
+          .in("person_id", ids),
+        supabase
+          .from("person_hours")
+          .select("person_id, season_hours, all_time_hours, last_checkin")
+          .in("person_id", ids),
+      ]);
+    const failed = [people, kinds, holders, roles, items, statuses, hours].find(
+      (r) => r.error,
+    );
+    if (failed?.error) throw failed.error;
+
+    const boardRoles = new Set(
+      (roles.data ?? []).filter((r) => r.category === "board").map((r) => r.id),
+    );
+    for (const id of ids) {
+      const name = people.data?.find((p) => p.id === id)?.display_name ?? "";
+      const personRoles = memberRoles(
+        (kinds.data ?? []).filter((k) => k.person_id === id).map((k) => k.kind),
+        (holders.data ?? []).some(
+          (h) => h.person_id === id && boardRoles.has(h.role_id),
+        ),
+      );
+      progress.append(
+        personSection(
+          id === personId ? "My progress" : `${name}'s progress`,
+          personRoles,
+          (items.data ?? []) as SkillItem[],
+          (
+            (statuses.data ?? []) as (SkillStatus & { person_id: string })[]
+          ).filter((s) => s.person_id === id),
+          (hours.data ?? []).find((h) => h.person_id === id),
+        ),
+      );
+    }
   }
 
   async function render() {
@@ -72,7 +347,13 @@ import Base from "../../layouts/Base.astro";
       .eq("id", personId)
       .single();
     greeting.textContent = `Hello, ${person?.display_name ?? "there"}.`;
-    show("in");
+    show("in", "Loading your progress…");
+    try {
+      await renderProgress(personId);
+      status.textContent = "";
+    } catch (e) {
+      status.textContent = `Couldn't load progress: ${(e as Error).message}`;
+    }
   }
 
   document.getElementById("sign-in")!.addEventListener("click", async () => {
@@ -86,6 +367,7 @@ import Base from "../../layouts/Base.astro";
 
   document.getElementById("sign-out")!.addEventListener("click", async () => {
     await supabase.auth.signOut();
+    progress.replaceChildren();
     show("out", "Signed out.");
   });
 
