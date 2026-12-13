@@ -1,8 +1,11 @@
-.PHONY: all install audit dev dev-stop stop clean realclean build format format-check test check-personal-data check-secrets db-start db-start-database db-stop db-reset db-test db-advisors db-link db-push-dry-run db-push db-advisors-remote db-counts-remote ci-db ci check-workflows deploy
+.PHONY: all install audit dev dev-stop stop clean realclean build format format-check test check-personal-data check-secrets db-start db-start-database db-stop db-reset db-test db-advisors db-link db-push-dry-run db-push db-advisors-remote db-counts-remote db-push-staging db-reset-staging ci-db ci check-workflows deploy
 
 # The production Supabase project (raptacon-website, org Raptacon). Not a
 # secret: it's part of the project's public URL.
 SUPABASE_PROJECT_REF = npvxwlngdhhfvwcnxqpm
+# The staging project (raptacon-website-staging): invented people only, for
+# previews (ADR 0005 in the onboarding repo).
+STAGING_PROJECT_REF = jvstqzwzbwwtauyoudbw
 
 # No usage data sent to Astro or Cloudflare from local runs or CI.
 export ASTRO_TELEMETRY_DISABLED = 1
@@ -96,6 +99,24 @@ db-advisors-remote:
 # Row counts on production, for checking a sync (read-only; no names or keys).
 db-counts-remote:
 	npm run --silent db:counts:remote
+
+# Staging. CI runs these (docs/DEPLOYMENT.md) with STAGING_DB_URL, staging's
+# session pooler connection string. They refuse any other database, and the
+# reset refuses to run where supabase/seed.local.sql exists (it holds a real
+# person). db-push-staging applies new migrations; db-reset-staging wipes
+# staging and rebuilds it from the migrations and seed.sql.
+define staging_guard
+	@case "$$STAGING_DB_URL" in *$(STAGING_PROJECT_REF)*) ;; *) echo "STAGING_DB_URL is not set to the staging project ($(STAGING_PROJECT_REF))"; exit 1;; esac
+endef
+
+db-push-staging:
+	$(staging_guard)
+	npx supabase db push --remote="$$STAGING_DB_URL" --yes
+
+db-reset-staging:
+	$(staging_guard)
+	@test ! -e supabase/seed.local.sql || { echo "supabase/seed.local.sql exists: reset staging from CI, not here"; exit 1; }
+	npx supabase db reset --remote="$$STAGING_DB_URL" --yes
 
 # CI's database job: apply migrations and seed to a fresh local database, then
 # the tests and advisors. Needs Docker.

@@ -5,7 +5,7 @@
 1. Branch from `main` in this repo (not a fork, so CI can build a preview), and open a pull request.
 2. Run `make ci` before you push. It runs the tests, the personal-data check, the secret scan and the workflow security check.
 3. CI must pass: `checks`, `database` and `site`.
-4. A mentor approves the preview deploy. The pull request then shows a "View deployment" link to your branch's own copy of the site.
+4. A mentor approves the preview deploy. The pull request then shows a "View deployment" link to your branch's own copy of the site. Previews use a test database of invented people; to sign in on one, ask a mentor to set you up as one of them.
 5. Someone other than you approves the pull request. A change to a file listed in `.github/CODEOWNERS` (CI, packages, the database, security headers) needs a mentor's approval.
 6. A new push after an approval needs approving again. Then merge: `main` deploys to `my.raptacon.com`.
 

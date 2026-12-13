@@ -15,7 +15,7 @@ flowchart LR
 
 - The pull request shows the preview link ("View deployment") once it's deployed. Nothing deploys from a laptop.
 - Pull requests from forks and Dependabot get no secrets, so they get no preview.
-- Previews use the production Supabase project, but sign-in returns to `my.raptacon.com`: Supabase only redirects to the URLs listed under [Supabase sign-in](#4-supabase-sign-in).
+- Previews use the staging Supabase project, which holds invented people only; production uses production ([Staging](#staging), ADR 0005 in the onboarding repo).
 - Rolling back: Cloudflare dashboard, Workers & Pages, `raptacon-website`, Deployments, then "Rollback" on an earlier production deployment. Then revert the change on `main` with a pull request.
 
 ## Keeping the token safe
@@ -32,23 +32,52 @@ The Cloudflare API token is the one secret in the pipeline. A branch's code, and
 
 ## Security headers
 
-`public/_headers` sets them on every response. The Content-Security-Policy allows scripts and styles from the site only and connections to the Supabase project only, and blocks framing. Astro writes CSS to files (`build.inlineStylesheets: "never"` in `astro.config.mjs`), because the policy allows no inline styles or scripts. A page that needs another host (fonts, an API) needs that host added to the policy.
+`public/_headers` sets them on every response. The Content-Security-Policy allows scripts and styles from the site only and connections to the build's own Supabase project only (production, or staging for previews: `scripts/write-headers.mjs` fills it in after the build), and blocks framing. Astro writes CSS to files (`build.inlineStylesheets: "never"` in `astro.config.mjs`), because the policy allows no inline styles or scripts. A page that needs another host (fonts, an API) needs that host added to the policy.
 
 Check production: `curl -sI https://my.raptacon.com/members/`.
+
+## Staging
+
+`raptacon-website-staging` (ref `jvstqzwzbwwtauyoudbw`) is a second Supabase project for previews (ADR 0005 in the onboarding repo). It holds the invented people in `supabase/seed.sql` and nothing else: never a roster sync, never real data.
+
+- **Migrations:** after every merge to `main`, the `staging-migrations` job runs `make db-push-staging`. Production stays a manual `make db-push`, after staging has taken the migration.
+- **Reset:** Actions, `staging-reset`, Run workflow. It wipes staging and rebuilds it from the migrations and `seed.sql`. Only CI resets staging: `make db-reset-staging` refuses where `supabase/seed.local.sql` exists.
+- **Testers:** to sign in on a preview as an invented person, a mentor adds the tester's GitHub username in staging's dashboard: Table Editor, `sign_in_keys`, a row with kind `github`, the username in lowercase, and that person's id. Never in the repo. A reset removes these rows.
+- **Paused:** free projects pause after a week without use, and previews then can't load data. Resume it in the dashboard.
+
+### Staging setup (once)
+
+1. **Supabase, staging project:**
+   - Authentication, Sign In / Providers: Email off; GitHub on, with the staging OAuth app below.
+   - Authentication, URL Configuration: Site URL `https://raptacon-website.pages.dev`; Redirect URLs `https://*.raptacon-website.pages.dev/**`.
+   - Database, Settings: enforce SSL.
+2. **GitHub OAuth app for staging** (Raptacon org, Developer settings, OAuth Apps): name `Raptacon members portal (staging)`, homepage `https://raptacon-website.pages.dev`, callback `https://jvstqzwzbwwtauyoudbw.supabase.co/auth/v1/callback`. Client ID and secret into staging's GitHub provider and 1Password.
+3. **Connection string:** staging, Connect, **Session pooler** (GitHub's runners have no IPv6, which the direct connection needs), with the database password filled in. Save it in 1Password, then:
+
+```bash
+gh secret set STAGING_DB_URL -R Raptacon/website --env staging
+gh variable set STAGING_SUPABASE_URL -R Raptacon/website --body https://jvstqzwzbwwtauyoudbw.supabase.co
+gh variable set STAGING_SUPABASE_PUBLISHABLE_KEY -R Raptacon/website
+```
+
+4. **First fill:** Actions, `staging-reset`, Run workflow.
 
 ## Settings
 
 GitHub, Settings:
 
-| Where                                     | Name                              | Value                                                 |
-| ----------------------------------------- | --------------------------------- | ----------------------------------------------------- |
-| Environments, `preview`, secret           | `CLOUDFLARE_API_TOKEN`            | API token, Cloudflare Pages Edit only (1Password)     |
-| Environments, `production`, secret        | `CLOUDFLARE_API_TOKEN`            | The same token                                        |
-| Secrets and variables, Actions, Variables | `CLOUDFLARE_ACCOUNT_ID`           | The Cloudflare account ID                             |
-|                                           | `PUBLIC_SUPABASE_URL`             | `https://npvxwlngdhhfvwcnxqpm.supabase.co`            |
-|                                           | `PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase, Project Settings, API Keys, publishable key |
+| Where                                     | Name                               | Value                                                  |
+| ----------------------------------------- | ---------------------------------- | ------------------------------------------------------ |
+| Environments, `preview`, secret           | `CLOUDFLARE_API_TOKEN`             | API token, Cloudflare Pages Edit only (1Password)      |
+| Environments, `production`, secret        | `CLOUDFLARE_API_TOKEN`             | The same token                                         |
+| Secrets and variables, Actions, Variables | `CLOUDFLARE_ACCOUNT_ID`            | The Cloudflare account ID                              |
+|                                           | `PUBLIC_SUPABASE_URL`              | `https://npvxwlngdhhfvwcnxqpm.supabase.co`             |
+|                                           | `PUBLIC_SUPABASE_PUBLISHABLE_KEY`  | Supabase, Project Settings, API Keys, publishable key  |
+|                                           | `STAGING_SUPABASE_URL`             | `https://jvstqzwzbwwtauyoudbw.supabase.co`             |
+|                                           | `STAGING_SUPABASE_PUBLISHABLE_KEY` | Staging's publishable key                              |
+| Environments, `staging`, secret           | `STAGING_DB_URL`                   | Staging's session pooler connection string (1Password) |
 
-The publishable key and account ID aren't secrets (the key is in every page the browser loads); the API token is. Environments: `preview` has Chris as required reviewer; `production` allows deployments from `main` only.
+The publishable key and account ID aren't secrets (the key is in every page the browser loads); the API token is. Environments: `preview` has Chris as required reviewer; `production` and `staging` allow `main` only.
 
 ## One-time setup
 
