@@ -1,0 +1,113 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { buildProgress, hoursLine, memberRoles } from "../src/lib/progress.ts";
+
+const item = (id, tree_id, extra = {}) => ({
+  id,
+  name: id,
+  tree_id,
+  tree_name: tree_id,
+  sort_order: 0,
+  baseline: false,
+  roles: [],
+  required: true,
+  side_quest: false,
+  ...extra,
+});
+const done = (item_id, extra = {}) => ({
+  item_id,
+  status: "complete",
+  completed_at: "2026-10-01",
+  parts_done: 0,
+  parts_total: 0,
+  value: "",
+  verified_by: "",
+  ...extra,
+});
+
+const items = [
+  item("onb-handbook", "onboarding", {
+    roles: ["student", "mentor"],
+    sort_order: 1,
+  }),
+  item("onb-glasses", "onboarding", { roles: ["student"], sort_order: 2 }),
+  item("onb-ypp", "onboarding", { roles: ["mentor"], sort_order: 3 }),
+  item("onb-optional", "onboarding", {
+    roles: ["student"],
+    required: false,
+    sort_order: 4,
+  }),
+  item("base-git", "baseline", { baseline: true, sort_order: 5 }),
+  item("base-cad", "baseline", { baseline: true, sort_order: 6 }),
+  item("prog-python", "programming", { sort_order: 7 }),
+  item("prog-sim", "programming", { sort_order: 8 }),
+  item("design-intro", "design", { sort_order: 9 }),
+];
+
+test("onboarding lists the required items for the person's roles", () => {
+  const p = buildProgress(items, [done("onb-handbook")], ["student"]);
+  assert.deepEqual(
+    p.onboarding.map((i) => [i.id, i.status]),
+    [
+      ["onb-handbook", "complete"],
+      ["onb-glasses", "todo"],
+    ],
+  );
+});
+
+test("an optional onboarding item shows once it's done", () => {
+  const p = buildProgress(items, [done("onb-optional")], ["student"]);
+  assert.ok(p.onboarding.some((i) => i.id === "onb-optional"));
+});
+
+test("a mentor gets the mentor checklist and no Baseline", () => {
+  const p = buildProgress(items, [], ["mentor"]);
+  assert.deepEqual(
+    p.onboarding.map((i) => i.id),
+    ["onb-handbook", "onb-ypp"],
+  );
+  assert.equal(p.baseline, null);
+});
+
+test("Baseline counts done and lists what's next", () => {
+  const p = buildProgress(items, [done("base-git")], ["student"]);
+  assert.equal(p.baseline.done, 1);
+  assert.equal(p.baseline.total, 2);
+  assert.deepEqual(
+    p.baseline.next.map((i) => i.id),
+    ["base-cad"],
+  );
+});
+
+test("trees show only what the person has started, with counts", () => {
+  const p = buildProgress(
+    items,
+    [
+      done("prog-python", { verified_by: "Riley Park" }),
+      done("prog-sim", {
+        status: "in_progress",
+        completed_at: null,
+        parts_done: 1,
+        parts_total: 3,
+      }),
+      done("base-git"),
+    ],
+    ["student"],
+  );
+  assert.deepEqual(
+    p.trees.map((t) => [t.id, t.done, t.inProgress]),
+    [["programming", 1, 1]],
+  );
+  assert.equal(p.trees[0].items[0].verifiedBy, "Riley Park");
+  assert.equal(p.trees[0].items[1].partsTotal, 3);
+});
+
+test("board role is added for board role holders", () => {
+  assert.deepEqual(memberRoles(["parent"], true).sort(), ["board", "parent"]);
+  assert.deepEqual(memberRoles(["student", "student"], false), ["student"]);
+});
+
+test("hours read naturally", () => {
+  assert.equal(hoursLine(38.5, 112), "38.5 hours this season · 112 all time");
+  assert.equal(hoursLine(0, 0), "0 hours this season · 0 all time");
+});

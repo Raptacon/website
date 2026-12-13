@@ -39,7 +39,8 @@ select set_eq(
   $$select table_name::text, privilege_type::text from information_schema.role_table_grants
     where table_schema = 'public' and grantee = 'authenticated'$$,
   $$values ('account_links', 'SELECT'), ('memberships', 'SELECT'), ('people', 'SELECT'),
-    ('role_holders', 'SELECT'), ('roles', 'SELECT')$$,
+    ('role_holders', 'SELECT'), ('roles', 'SELECT'), ('skill_items', 'SELECT'),
+    ('skill_status', 'SELECT'), ('person_hours', 'SELECT')$$,
   'signed in: select only, on the tables the portal reads'
 );
 

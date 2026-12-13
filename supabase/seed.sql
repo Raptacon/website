@@ -5,6 +5,7 @@
 -- Casey Blake: Jordan's parent and a mentor (one person, two memberships).
 -- Riley Park: mentor.
 -- Sam Ortiz: volunteer, board treasurer.
+-- Skill progress and hours (end of file): Avery, Jordan and Riley.
 
 insert into public.people (id, roster_key, display_name) values
   ('aaaaaaaa-0000-4000-8000-000000000001', 'student:avery-quinn', 'Avery Quinn'),
@@ -42,3 +43,36 @@ insert into public.sign_in_keys (kind, value, person_id) values
   ('github', 'example-riley', 'aaaaaaaa-0000-4000-8000-000000000005'),
   ('email', 'morgan.quinn@example.com', 'aaaaaaaa-0000-4000-8000-000000000003'),
   ('email', 'sam.ortiz@example.com', 'aaaaaaaa-0000-4000-8000-000000000006');
+
+-- Skill progress: items from the public skill-tree catalog, progress invented.
+insert into public.skill_items (id, name, tree_id, tree_name, sort_order, baseline, roles, parts, kind, visibility, required, side_quest) values
+  ('base-first-aid', 'First aid basics', 'baseline', 'Baseline', 1, true, '{student,mentor}', 0, 'check', 'team', true, false),
+  ('base-git', 'Git basics', 'baseline', 'Baseline', 2, true, '{student}', 0, 'check', 'public', true, false),
+  ('base-shadow-subteams', 'Shadow every subteam', 'baseline', 'Baseline', 3, true, '{student}', 6, 'check', 'public', true, false),
+  ('hours-25', '25 hours', 'commitment', 'Commitment', 4, false, '{student,parent,mentor,volunteer,board}', 0, 'hours', 'public', true, false),
+  ('hours-50', '50 hours', 'commitment', 'Commitment', 5, false, '{student,parent,mentor,volunteer,board}', 0, 'hours', 'public', true, false),
+  ('onb-discord', 'Join the team Discord', 'onboarding', 'Onboarding', 6, false, '{student,parent,mentor,volunteer,board}', 0, 'check', 'team', true, false),
+  ('onb-emergency-info', 'Emergency contact and medical info on file', 'onboarding', 'Onboarding', 7, false, '{student,mentor,volunteer,parent}', 0, 'check', 'mentors', true, false),
+  ('onb-first-ypp', 'FIRST Youth Protection screening', 'onboarding', 'Onboarding', 8, false, '{mentor}', 0, 'external', 'mentors', true, false),
+  ('onb-handbook', 'Read and sign the team handbook', 'onboarding', 'Onboarding', 9, false, '{student,parent,mentor,volunteer,board}', 0, 'signature', 'team', true, false),
+  ('onb-safety-glasses', 'Your safety glasses', 'onboarding', 'Onboarding', 10, false, '{student}', 0, 'check', 'team', true, false),
+  ('prog-python-basics', 'Python basics', 'programming', 'Programming', 11, false, '{student}', 0, 'check', 'public', true, false),
+  ('prog-debugging', 'Debugging and the robot sim', 'programming', 'Programming', 12, false, '{student}', 0, 'check', 'public', true, false);
+
+insert into public.skill_status (person_id, item_id, status, completed_at, parts_done, parts_total, verified_by) values
+  ('aaaaaaaa-0000-4000-8000-000000000001', 'onb-handbook', 'complete', '2026-09-02', 0, 0, ''),
+  ('aaaaaaaa-0000-4000-8000-000000000001', 'onb-discord', 'complete', '2026-09-02', 0, 0, ''),
+  ('aaaaaaaa-0000-4000-8000-000000000001', 'base-git', 'complete', '2026-09-20', 0, 0, 'Riley Park'),
+  ('aaaaaaaa-0000-4000-8000-000000000001', 'base-shadow-subteams', 'in_progress', null, 2, 6, ''),
+  ('aaaaaaaa-0000-4000-8000-000000000001', 'prog-python-basics', 'complete', '2026-10-15', 0, 0, 'Riley Park'),
+  ('aaaaaaaa-0000-4000-8000-000000000001', 'hours-25', 'complete', '2026-10-30', 0, 0, ''),
+  ('aaaaaaaa-0000-4000-8000-000000000002', 'onb-handbook', 'complete', '2026-09-05', 0, 0, ''),
+  ('aaaaaaaa-0000-4000-8000-000000000002', 'base-first-aid', 'complete', '2026-09-12', 0, 0, 'Casey Blake'),
+  ('aaaaaaaa-0000-4000-8000-000000000005', 'onb-handbook', 'complete', '2026-08-20', 0, 0, ''),
+  ('aaaaaaaa-0000-4000-8000-000000000005', 'onb-first-ypp', 'complete', '2026-08-25', 0, 0, ''),
+  ('aaaaaaaa-0000-4000-8000-000000000005', 'onb-discord', 'complete', '2026-08-20', 0, 0, '');
+
+insert into public.person_hours (person_id, season_hours, all_time_hours, last_checkin) values
+  ('aaaaaaaa-0000-4000-8000-000000000001', 38.5, 112, '2026-12-10'),
+  ('aaaaaaaa-0000-4000-8000-000000000002', 12, 12, '2026-12-06'),
+  ('aaaaaaaa-0000-4000-8000-000000000005', 64, 410.5, '2026-12-12');

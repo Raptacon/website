@@ -34,6 +34,9 @@ erDiagram
   auth_users ||--o{ auth_identities : "signs in with"
   auth_users ||--o| link_refusals : "refused"
   people ||--o{ link_refusals : "matched"
+  people ||--o{ skill_status : "has progress"
+  skill_items ||--o{ skill_status : "for"
+  people ||--o| person_hours : "has"
 
   people {
     uuid id PK
@@ -74,6 +77,26 @@ erDiagram
     int attempts
     timestamptz announced_at
   }
+  skill_items {
+    text id PK "skill-tree item id"
+    text tree_id
+    bool baseline
+    text_array roles "member roles it applies to"
+    text visibility "public, team, mentors, self"
+  }
+  skill_status {
+    uuid person_id PK
+    text item_id PK
+    text status "complete or in_progress"
+    timestamptz completed_at
+    text verified_by "display name"
+  }
+  person_hours {
+    uuid person_id PK
+    numeric season_hours
+    numeric all_time_hours
+    date last_checkin
+  }
   auth_users {
     uuid id PK
     text email
@@ -86,6 +109,7 @@ erDiagram
 ```
 
 - `people`, `memberships`, `roles` and `role_holders` are a read copy of the roster, replaced by each sync. People the sync no longer sends become inactive, not deleted, so their account links survive.
+- `skill_items`, `skill_status` and `person_hours` are a read copy of the roster's SkillCatalog, SkillStatus and check-in hours, replaced by `sync_skills` each sync. The catalog is readable by anyone signed in; progress and hours follow "who sees whom" below.
 - `sign_in_keys` and `link_refusals` are never readable through the API.
 - `account_links` is the only table the portal itself writes: `link_my_account()` adds a row on a person's first sign-in. Removing one is a lead-mentor action (Supabase dashboard, Table Editor).
 - An account belongs to its sign-in provider's permanent account ID (`auth.identities.provider_id`). A GitHub username freed and registered by someone else signs in as a different account, which can't link to a person who is already linked.
