@@ -18,7 +18,7 @@
     "db:reset": "supabase db reset",
     "db:test": "supabase test db",
     "db:advisors": "supabase db advisors --fail-on warn",
-    "db:advisors:remote": "supabase db advisors --remote --fail-on warn",
+    "db:advisors:remote": "node scripts/advisors-remote.mjs",
     "db:counts:remote": "supabase db query --remote --read-only -f supabase/queries/counts.sql",
     "deploy": "wrangler pages deploy dist --project-name raptacon-website",
     "audit": "npm audit signatures && npm audit --audit-level=high"
