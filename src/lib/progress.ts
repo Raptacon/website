@@ -134,3 +134,16 @@ export function hoursLine(season: number, allTime: number): string {
   const n = (h: number) => (Number.isInteger(h) ? String(h) : h.toFixed(1));
   return `${n(season)} hours this season · ${n(allTime)} all time`;
 }
+
+// A Date for a value from the database: a plain date ("2026-12-12", such as
+// last_checkin) is that calendar day here, not midnight UTC (which is the
+// evening before in the Americas); a timestamp is parsed as is. null when
+// empty or unreadable.
+export function parseDate(value: string | null): Date | null {
+  if (!value) return null;
+  const plain = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  const d = plain
+    ? new Date(Number(plain[1]), Number(plain[2]) - 1, Number(plain[3]))
+    : new Date(value);
+  return isNaN(d.getTime()) ? null : d;
+}

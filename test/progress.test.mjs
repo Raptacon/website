@@ -1,6 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildProgress, hoursLine, memberRoles } from "../src/lib/progress.ts";
+import {
+  buildProgress,
+  hoursLine,
+  memberRoles,
+  parseDate,
+} from "../src/lib/progress.ts";
 
 const item = (id, tree_id, extra = {}) => ({
   id,
@@ -110,4 +115,22 @@ test("board role is added for board role holders", () => {
 test("hours read naturally", () => {
   assert.equal(hoursLine(38.5, 112), "38.5 hours this season · 112 all time");
   assert.equal(hoursLine(0, 0), "0 hours this season · 0 all time");
+});
+
+test("a plain date is that calendar day, wherever the reader is", () => {
+  const d = parseDate("2026-12-12");
+  assert.deepEqual(
+    [d.getFullYear(), d.getMonth(), d.getDate()],
+    [2026, 11, 12],
+  );
+});
+
+test("timestamps parse as is; empty or bad values are null", () => {
+  assert.equal(
+    parseDate("2026-10-15T18:00:00Z").toISOString(),
+    "2026-10-15T18:00:00.000Z",
+  );
+  assert.equal(parseDate(""), null);
+  assert.equal(parseDate(null), null);
+  assert.equal(parseDate("not a date"), null);
 });

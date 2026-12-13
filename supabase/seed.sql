@@ -60,17 +60,17 @@ insert into public.skill_items (id, name, tree_id, tree_name, sort_order, baseli
   ('prog-debugging', 'Debugging and the robot sim', 'programming', 'Programming', 12, false, '{student}', 0, 'check', 'public', true, false);
 
 insert into public.skill_status (person_id, item_id, status, completed_at, parts_done, parts_total, verified_by) values
-  ('aaaaaaaa-0000-4000-8000-000000000001', 'onb-handbook', 'complete', '2026-09-02', 0, 0, ''),
-  ('aaaaaaaa-0000-4000-8000-000000000001', 'onb-discord', 'complete', '2026-09-02', 0, 0, ''),
-  ('aaaaaaaa-0000-4000-8000-000000000001', 'base-git', 'complete', '2026-09-20', 0, 0, 'Riley Park'),
+  ('aaaaaaaa-0000-4000-8000-000000000001', 'onb-handbook', 'complete', '2026-09-02T18:00:00Z', 0, 0, ''),
+  ('aaaaaaaa-0000-4000-8000-000000000001', 'onb-discord', 'complete', '2026-09-02T18:00:00Z', 0, 0, ''),
+  ('aaaaaaaa-0000-4000-8000-000000000001', 'base-git', 'complete', '2026-09-20T18:00:00Z', 0, 0, 'Riley Park'),
   ('aaaaaaaa-0000-4000-8000-000000000001', 'base-shadow-subteams', 'in_progress', null, 2, 6, ''),
-  ('aaaaaaaa-0000-4000-8000-000000000001', 'prog-python-basics', 'complete', '2026-10-15', 0, 0, 'Riley Park'),
-  ('aaaaaaaa-0000-4000-8000-000000000001', 'hours-25', 'complete', '2026-10-30', 0, 0, ''),
-  ('aaaaaaaa-0000-4000-8000-000000000002', 'onb-handbook', 'complete', '2026-09-05', 0, 0, ''),
-  ('aaaaaaaa-0000-4000-8000-000000000002', 'base-first-aid', 'complete', '2026-09-12', 0, 0, 'Casey Blake'),
-  ('aaaaaaaa-0000-4000-8000-000000000005', 'onb-handbook', 'complete', '2026-08-20', 0, 0, ''),
-  ('aaaaaaaa-0000-4000-8000-000000000005', 'onb-first-ypp', 'complete', '2026-08-25', 0, 0, ''),
-  ('aaaaaaaa-0000-4000-8000-000000000005', 'onb-discord', 'complete', '2026-08-20', 0, 0, '');
+  ('aaaaaaaa-0000-4000-8000-000000000001', 'prog-python-basics', 'complete', '2026-10-15T18:00:00Z', 0, 0, 'Riley Park'),
+  ('aaaaaaaa-0000-4000-8000-000000000001', 'hours-25', 'complete', '2026-10-30T18:00:00Z', 0, 0, ''),
+  ('aaaaaaaa-0000-4000-8000-000000000002', 'onb-handbook', 'complete', '2026-09-05T18:00:00Z', 0, 0, ''),
+  ('aaaaaaaa-0000-4000-8000-000000000002', 'base-first-aid', 'complete', '2026-09-12T18:00:00Z', 0, 0, 'Casey Blake'),
+  ('aaaaaaaa-0000-4000-8000-000000000005', 'onb-handbook', 'complete', '2026-08-20T18:00:00Z', 0, 0, ''),
+  ('aaaaaaaa-0000-4000-8000-000000000005', 'onb-first-ypp', 'complete', '2026-08-25T18:00:00Z', 0, 0, ''),
+  ('aaaaaaaa-0000-4000-8000-000000000005', 'onb-discord', 'complete', '2026-08-20T18:00:00Z', 0, 0, '');
 
 insert into public.person_hours (person_id, season_hours, all_time_hours, last_checkin) values
   ('aaaaaaaa-0000-4000-8000-000000000001', 38.5, 112, '2026-12-10'),
