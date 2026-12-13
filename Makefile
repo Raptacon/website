@@ -1,4 +1,4 @@
-.PHONY: all install audit dev dev-stop stop clean realclean build format format-check test check-personal-data check-secrets db-start db-start-database db-stop db-reset db-test db-advisors db-link db-push-dry-run db-push db-advisors-remote ci-db ci
+.PHONY: all install audit dev dev-stop stop clean realclean build format format-check test check-personal-data check-secrets db-start db-start-database db-stop db-reset db-test db-advisors db-link db-push-dry-run db-push db-advisors-remote db-counts-remote ci-db ci
 
 # The production Supabase project (raptacon-website, org Raptacon). Not a
 # secret: it's part of the project's public URL.
@@ -91,6 +91,10 @@ db-push:
 # Supabase's security and performance checks on production (run after db-push).
 db-advisors-remote:
 	npm run --silent db:advisors:remote
+
+# Row counts on production, for checking a sync (read-only; no names or keys).
+db-counts-remote:
+	npm run --silent db:counts:remote
 
 # CI's database job: apply migrations and seed to a fresh local database, then
 # the tests and advisors. Needs Docker.
