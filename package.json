@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "astro dev",
     "dev:stop": "astro dev stop",
-    "build": "astro build",
+    "build": "astro build && node scripts/write-headers.mjs",
     "preview": "astro preview",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

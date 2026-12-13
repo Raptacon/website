@@ -66,6 +66,8 @@ jobs:
 
   # The site as it will be deployed. Branch code (and every package it
   # installs) runs here, with no secrets and no cache shared with other runs.
+  # Production builds talk to the production Supabase project; previews to
+  # staging, which holds invented people only (ADR 0005).
   site:
     runs-on: ubuntu-latest
     permissions:
@@ -81,8 +83,8 @@ jobs:
       - run: make install
       - run: make build
         env:
-          PUBLIC_SUPABASE_URL: ${{ vars.PUBLIC_SUPABASE_URL }}
-          PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+          PUBLIC_SUPABASE_URL: ${{ github.event_name == 'push' && vars.PUBLIC_SUPABASE_URL || vars.STAGING_SUPABASE_URL }}
+          PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ github.event_name == 'push' && vars.PUBLIC_SUPABASE_PUBLISHABLE_KEY || vars.STAGING_SUPABASE_PUBLISHABLE_KEY }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: site
@@ -134,3 +136,29 @@ jobs:
           DEPLOY_BRANCH: ${{ github.head_ref || github.ref_name }}
           DEPLOY_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
           WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-output.ndjson
+
+  # After a merge, new migrations go to staging first (ADR 0005). The staging
+  # connection string exists only in the staging environment, which accepts
+  # main only. Production's push stays manual (make db-push, a lead mentor's
+  # OK); CI holds no production database credential.
+  staging-migrations:
+    needs: [checks, database]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    environment: staging
+    concurrency:
+      group: staging-database
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .tool-versions
+      - run: make install
+      - run: make db-push-staging
+        env:
+          STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}

@@ -2,8 +2,10 @@
 # The portal keeps the Supabase session in the browser, so the policy allows
 # scripts and styles from the site only, connections to the Supabase project
 # only, and no framing. A new outside host (fonts, an API) needs an entry here.
+# {SUPABASE_ORIGIN} becomes the build's own project (production or staging)
+# after the build: scripts/write-headers.mjs.
 /*
-  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://npvxwlngdhhfvwcnxqpm.supabase.co; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' {SUPABASE_ORIGIN}; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; upgrade-insecure-requests
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
