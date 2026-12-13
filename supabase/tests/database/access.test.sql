@@ -2,7 +2,7 @@
 -- invented people in supabase/seed.sql; everything rolls back at the end.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(29);
+select plan(30);
 
 -- Sign-in accounts for the seed people (uuids b...: accounts, a...: people).
 insert into auth.users (id, email, email_confirmed_at) values
@@ -32,6 +32,15 @@ select is_empty(
   $$select table_name from information_schema.role_table_grants
     where table_schema = 'public' and grantee = 'anon'$$,
   'signed out: no privileges on any table in public'
+);
+-- Signed in: exactly these rights, whatever defaults the project was created
+-- with (a new table needs its grants in its migration, and a row here).
+select set_eq(
+  $$select table_name::text, privilege_type::text from information_schema.role_table_grants
+    where table_schema = 'public' and grantee = 'authenticated'$$,
+  $$values ('account_links', 'SELECT'), ('memberships', 'SELECT'), ('people', 'SELECT'),
+    ('role_holders', 'SELECT'), ('roles', 'SELECT')$$,
+  'signed in: select only, on the tables the portal reads'
 );
 
 -- Signed out: nothing.
