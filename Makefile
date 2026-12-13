@@ -1,11 +1,12 @@
-.PHONY: all install audit dev dev-stop stop clean realclean build format format-check test check-personal-data check-secrets db-start db-start-database db-stop db-reset db-test db-advisors db-link db-push-dry-run db-push db-advisors-remote db-counts-remote ci-db ci
+.PHONY: all install audit dev dev-stop stop clean realclean build format format-check test check-personal-data check-secrets db-start db-start-database db-stop db-reset db-test db-advisors db-link db-push-dry-run db-push db-advisors-remote db-counts-remote ci-db ci check-workflows deploy
 
 # The production Supabase project (raptacon-website, org Raptacon). Not a
 # secret: it's part of the project's public URL.
 SUPABASE_PROJECT_REF = npvxwlngdhhfvwcnxqpm
 
-# No usage data sent to Astro from local runs or CI.
+# No usage data sent to Astro or Cloudflare from local runs or CI.
 export ASTRO_TELEMETRY_DISABLED = 1
+export WRANGLER_SEND_METRICS = false
 
 # Local: format, then everything CI runs.
 all: format ci
@@ -30,7 +31,7 @@ stop: dev-stop db-stop
 
 # Stop everything, then remove build output. Keeps node_modules.
 clean: stop
-	rm -rf dist .astro
+	rm -rf dist .astro .wrangler
 
 # Back to a fresh clone: also deletes node_modules, the local Supabase
 # database (its Docker volumes) and CLI state. Keeps .env, which isn't in git.
@@ -111,4 +112,22 @@ check-secrets:
 	gitleaks git --redact --no-banner .
 	gitleaks dir --redact --no-banner .
 
-ci: audit format-check test check-personal-data check-secrets build
+# Security lint for the GitHub Actions workflows and Dependabot config:
+# injection, over-broad permissions, unpinned actions, leaked credentials.
+# Needs zizmor (brew install zizmor).
+check-workflows:
+	@command -v zizmor >/dev/null || { echo "zizmor not found: brew install zizmor"; exit 1; }
+	zizmor --offline .
+
+ci: audit format-check test check-personal-data check-secrets check-workflows build
+
+# Upload dist/ to Cloudflare Pages (project raptacon-website). CI runs this
+# after every check passes (docs/DEPLOYMENT.md); it needs CLOUDFLARE_API_TOKEN,
+# CLOUDFLARE_ACCOUNT_ID and DEPLOY_BRANCH, and takes DEPLOY_COMMIT (the
+# commit the build came from). DEPLOY_BRANCH=main is production; any other
+# branch is a preview at <branch>.raptacon-website.pages.dev. The branch and
+# commit are read as shell variables, never pasted into the command, so a
+# branch name can't run anything.
+deploy:
+	@test -n "$$DEPLOY_BRANCH" || { echo "DEPLOY_BRANCH is not set"; exit 1; }
+	npm run --silent deploy -- --branch "$$DEPLOY_BRANCH" $${DEPLOY_COMMIT:+--commit-hash "$$DEPLOY_COMMIT"}

@@ -4,4 +4,9 @@ import { defineConfig } from "astro/config";
 
 export default defineConfig({
   site: "https://raptacon.com",
+  build: {
+    // CSS as files, never inline <style>, so the Content-Security-Policy in
+    // public/_headers allows styles from the site only.
+    inlineStylesheets: "never",
+  },
 });
