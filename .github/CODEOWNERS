@@ -1,0 +1,16 @@
+# Files that decide what CI runs, what gets installed, who can read data, and
+# what the browser trusts. A pull request that changes any of them needs a
+# code owner's approval (the main ruleset); everything else needs one approval
+# from anyone other than the author.
+/.github/ @ChrisHirsch
+/supabase/ @ChrisHirsch
+/scripts/ @ChrisHirsch
+/Makefile @ChrisHirsch
+/package.json @ChrisHirsch
+/package-lock.json @ChrisHirsch
+/.npmrc @ChrisHirsch
+/.gitleaks.toml @ChrisHirsch
+/.gitmodules @ChrisHirsch
+/astro.config.mjs @ChrisHirsch
+/public/_headers @ChrisHirsch
+/src/lib/supabase.ts @ChrisHirsch
