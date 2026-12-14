@@ -94,6 +94,14 @@ import Base from "../../layouts/Base.astro";
   #progress :global(details ul) {
     margin: 0.5rem 0 0 0.25rem;
   }
+  /* The skill a link from the skill tree names (#skill-<id>). */
+  #progress :global(li.linked) {
+    margin-inline: -0.5rem;
+    padding: 0.35rem 0.5rem;
+    border-radius: 0.35rem;
+    background: color-mix(in srgb, var(--green) 22%, transparent);
+    scroll-margin-block: 6rem;
+  }
   #progress :global(.empty) {
     margin: 0;
     color: var(--muted);
@@ -105,8 +113,10 @@ import Base from "../../layouts/Base.astro";
   import {
     buildProgress,
     hoursLine,
+    linkedSkill,
     memberRoles,
     parseDate,
+    skillIdFromHash,
     type ProgressItem,
     type SkillItem,
     type SkillStatus,
@@ -162,8 +172,11 @@ import Base from "../../layouts/Base.astro";
         });
   }
 
-  function itemRow(item: ProgressItem): HTMLLIElement {
+  // anchor: give the row its skill's link target (only in the signed-in
+  // person's own section, so ids stay unique on a parent's page).
+  function itemRow(item: ProgressItem, anchor = false): HTMLLIElement {
     const li = el("li", "", item.status);
+    if (anchor) li.id = `skill-${item.id}`;
     const mark = { complete: "✓", in_progress: "◐", todo: "○" }[item.status];
     li.append(el("span", mark, "mark"), el("span", item.name));
     const meta: string[] = [];
@@ -192,6 +205,9 @@ import Base from "../../layouts/Base.astro";
           last_checkin: string | null;
         }
       | undefined,
+    // The signed-in person's own section, and the skill a link names.
+    own: boolean,
+    linkedId: string | null,
   ): HTMLElement {
     const section = el("section", "", "person");
     section.append(el("h2", heading));
@@ -211,7 +227,7 @@ import Base from "../../layouts/Base.astro";
         el("h3", `Onboarding · ${done} of ${p.onboarding.length}`),
       );
       const ul = el("ul");
-      p.onboarding.forEach((i) => ul.append(itemRow(i)));
+      p.onboarding.forEach((i) => ul.append(itemRow(i, own)));
       section.append(ul);
     }
 
@@ -227,7 +243,7 @@ import Base from "../../layouts/Base.astro";
       );
       if (p.baseline.next.length) {
         const ul = el("ul");
-        p.baseline.next.forEach((i) => ul.append(itemRow(i)));
+        p.baseline.next.forEach((i) => ul.append(itemRow(i, own)));
         section.append(ul);
       }
     }
@@ -248,11 +264,79 @@ import Base from "../../layouts/Base.astro";
       if (t.inProgress) counts.push(`${t.inProgress} in progress`);
       details.append(el("summary", `${t.name} · ${counts.join(", ")}`));
       const ul = el("ul");
-      t.items.forEach((i) => ul.append(itemRow(i)));
+      t.items.forEach((i) => ul.append(itemRow(i, own)));
       details.append(ul);
       section.append(details);
     });
+
+    // A linked skill My progress doesn't list gets its own row, under the
+    // hours.
+    if (own && linkedId && !section.querySelector(`[id="skill-${linkedId}"]`)) {
+      const linked = linkedSkill(items, statuses, roles, linkedId);
+      const card: HTMLElement[] = [el("h3", "Linked skill")];
+      if (linked) {
+        const ul = el("ul");
+        const row = itemRow(linked.item, true);
+        row.append(
+          el(
+            "span",
+            linked.forRoles
+              ? linked.treeName
+              : `${linked.treeName} · not for your role`,
+            "meta",
+          ),
+        );
+        ul.append(row);
+        card.push(ul);
+      } else {
+        card.push(
+          el(
+            "p",
+            "The linked skill isn't in this season's skill tree.",
+            "empty",
+          ),
+        );
+      }
+      section.querySelector(".hours")!.after(...card);
+    }
     return section;
+  }
+
+  // A skill link followed while signed out survives the trip to GitHub: the
+  // sign-in comes back without it, so it waits in this tab's storage.
+  const LINKED_KEY = "linkedSkill";
+  function rememberLinked() {
+    const id = skillIdFromHash(location.hash);
+    try {
+      if (id) sessionStorage.setItem(LINKED_KEY, id);
+    } catch {
+      // Storage blocked: the link is lost after sign-in, nothing else.
+    }
+  }
+  function linkedFromPage(): string | null {
+    const fromHash = skillIdFromHash(location.hash);
+    if (fromHash) return fromHash;
+    let stored: string | null = null;
+    try {
+      stored = sessionStorage.getItem(LINKED_KEY);
+      sessionStorage.removeItem(LINKED_KEY);
+    } catch {
+      return null;
+    }
+    const id = stored ? skillIdFromHash(`#skill-${stored}`) : null;
+    if (id) history.replaceState(null, "", `#skill-${id}`);
+    return id;
+  }
+
+  // Scrolls to and highlights the linked skill's row, opening its tree.
+  function showLinked(linkedId: string | null) {
+    if (!linkedId) return;
+    const row = document.getElementById(`skill-${linkedId}`);
+    if (!row) return;
+    row.classList.add("linked");
+    const tree = row.closest("details");
+    if (tree) tree.open = true;
+    row.scrollIntoView({ block: "center" });
   }
 
   // Each render (page load, SIGNED_IN, sign-out) takes the next number; a
@@ -309,6 +393,7 @@ import Base from "../../layouts/Base.astro";
     const boardRoles = new Set(
       (roles.data ?? []).filter((r) => r.category === "board").map((r) => r.id),
     );
+    const linkedId = linkedFromPage();
     const sections: HTMLElement[] = [];
     for (const id of ids) {
       const name = people.data?.find((p) => p.id === id)?.display_name ?? "";
@@ -327,10 +412,14 @@ import Base from "../../layouts/Base.astro";
             (statuses.data ?? []) as (SkillStatus & { person_id: string })[]
           ).filter((s) => s.person_id === id),
           (hours.data ?? []).find((h) => h.person_id === id),
+          id === personId,
+          linkedId,
         ),
       );
     }
-    if (renderId === renderCount) progress.replaceChildren(...sections);
+    if (renderId !== renderCount) return;
+    progress.replaceChildren(...sections);
+    showLinked(linkedId);
   }
 
   async function render() {
@@ -383,6 +472,7 @@ import Base from "../../layouts/Base.astro";
 
   document.getElementById("sign-in")!.addEventListener("click", async () => {
     status.textContent = "Opening GitHub…";
+    rememberLinked();
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "github",
       options: { redirectTo: `${location.origin}/members/` },
@@ -396,6 +486,9 @@ import Base from "../../layouts/Base.astro";
     progress.replaceChildren();
     show("out", "Signed out.");
   });
+
+  // Another skill link followed while the page is open.
+  window.addEventListener("hashchange", () => render());
 
   supabase.auth.onAuthStateChange((event) => {
     if (event === "SIGNED_IN") render();

@@ -135,6 +135,42 @@ export function hoursLine(season: number, allTime: number): string {
   return `${n(season)} hours this season · ${n(allTime)} all time`;
 }
 
+// The skill a portal link names ("#skill-prog-python-basics", ADR 0006 in
+// raptacon-onboarding-system), or null. Skill ids are lowercase letters,
+// digits and hyphens.
+export function skillIdFromHash(hash: string): string | null {
+  const m = /^#skill-([a-z0-9][a-z0-9-]*)$/.exec(hash);
+  return m ? m[1] : null;
+}
+
+export interface LinkedSkill {
+  item: ProgressItem;
+  treeName: string;
+  // Whether the skill applies to the person's member roles.
+  forRoles: boolean;
+}
+
+// A linked skill with the person's status, whether or not My progress lists
+// it (untouched skills in other trees, finished Baseline skills); null when
+// the catalog doesn't have it.
+export function linkedSkill(
+  items: SkillItem[],
+  statuses: SkillStatus[],
+  roles: string[],
+  id: string,
+): LinkedSkill | null {
+  const item = items.find((i) => i.id === id);
+  if (!item) return null;
+  return {
+    item: toItem(
+      item,
+      statuses.find((s) => s.item_id === id),
+    ),
+    treeName: item.tree_name || item.tree_id,
+    forRoles: appliesTo(item, roles),
+  };
+}
+
 // A Date for a value from the database: a timestamp is parsed as is; a
 // plain date ("2026-12-12") is that calendar day here, not midnight UTC
 // (which is the evening before in the Americas). null when empty or
