@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 import {
   buildProgress,
   hoursLine,
+  linkedSkill,
   memberRoles,
   parseDate,
+  skillIdFromHash,
 } from "../src/lib/progress.ts";
 
 const item = (id, tree_id, extra = {}) => ({
@@ -133,4 +135,29 @@ test("timestamps parse as is; empty or bad values are null", () => {
   assert.equal(parseDate(""), null);
   assert.equal(parseDate(null), null);
   assert.equal(parseDate("not a date"), null);
+});
+
+test("a skill link names one skill id; anything else is ignored", () => {
+  assert.equal(skillIdFromHash("#skill-prog-python"), "prog-python");
+  assert.equal(skillIdFromHash("#skill-"), null);
+  assert.equal(skillIdFromHash("#skill-Prog"), null);
+  assert.equal(skillIdFromHash('#skill-x"]'), null);
+  assert.equal(skillIdFromHash("#other"), null);
+  assert.equal(skillIdFromHash(""), null);
+});
+
+test("a linked skill has the person's status, listed or not", () => {
+  const statuses = [done("base-git", { verified_by: "Riley Park" })];
+  const git = linkedSkill(items, statuses, ["student"], "base-git");
+  assert.deepEqual(
+    [git.item.status, git.item.verifiedBy, git.treeName, git.forRoles],
+    ["complete", "Riley Park", "baseline", true],
+  );
+  const sim = linkedSkill(items, statuses, ["student"], "prog-sim");
+  assert.equal(sim.item.status, "todo");
+});
+
+test("a linked skill for other roles says so; an unknown one is null", () => {
+  assert.equal(linkedSkill(items, [], ["student"], "onb-ypp").forRoles, false);
+  assert.equal(linkedSkill(items, [], ["student"], "retired-skill"), null);
 });
