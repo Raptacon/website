@@ -106,6 +106,7 @@ import Base from "../../layouts/Base.astro";
     buildProgress,
     hoursLine,
     memberRoles,
+    parseDate,
     type ProgressItem,
     type SkillItem,
     type SkillStatus,
@@ -137,9 +138,8 @@ import Base from "../../layouts/Base.astro";
   }
 
   function date(value: string | null): string {
-    if (!value) return "";
-    const d = new Date(value);
-    return isNaN(d.getTime())
+    const d = parseDate(value);
+    return !d
       ? ""
       : d.toLocaleDateString(undefined, {
           month: "short",
