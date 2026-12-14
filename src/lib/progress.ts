@@ -135,10 +135,10 @@ export function hoursLine(season: number, allTime: number): string {
   return `${n(season)} hours this season · ${n(allTime)} all time`;
 }
 
-// A Date for a value from the database: a plain date ("2026-12-12", such as
-// last_checkin) is that calendar day here, not midnight UTC (which is the
-// evening before in the Americas); a timestamp is parsed as is. null when
-// empty or unreadable.
+// A Date for a value from the database: a timestamp is parsed as is; a
+// plain date ("2026-12-12") is that calendar day here, not midnight UTC
+// (which is the evening before in the Americas). null when empty or
+// unreadable.
 export function parseDate(value: string | null): Date | null {
   if (!value) return null;
   const plain = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);

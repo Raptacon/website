@@ -148,6 +148,20 @@ import Base from "../../layouts/Base.astro";
         });
   }
 
+  // "Dec 12, 2026, 6:40 PM" in the reader's time zone.
+  function dateTime(value: string | null): string {
+    const d = parseDate(value);
+    return !d
+      ? ""
+      : d.toLocaleString(undefined, {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+        });
+  }
+
   function itemRow(item: ProgressItem): HTMLLIElement {
     const li = el("li", "", item.status);
     const mark = { complete: "✓", in_progress: "◐", todo: "○" }[item.status];
@@ -186,7 +200,7 @@ import Base from "../../layouts/Base.astro";
     const hoursText = hours
       ? hoursLine(Number(hours.season_hours), Number(hours.all_time_hours)) +
         (hours.last_checkin
-          ? ` · last check-in ${date(hours.last_checkin)}`
+          ? ` · last check-in ${dateTime(hours.last_checkin)}`
           : "")
       : "No check-ins yet.";
     section.append(el("p", hoursText, "hours"));
