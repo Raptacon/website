@@ -95,7 +95,7 @@ erDiagram
     uuid person_id PK
     numeric season_hours
     numeric all_time_hours
-    date last_checkin
+    timestamptz last_checkin
   }
   auth_users {
     uuid id PK

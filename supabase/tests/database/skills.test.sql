@@ -3,7 +3,7 @@
 -- rolls back at the end.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(18);
 
 insert into auth.users (id, email, email_confirmed_at) values
   ('bbbbbbbb-0000-4000-8000-000000000001', 'avery@school.test', now()),
@@ -85,7 +85,7 @@ select is(
       {"roster_key": "student:nobody", "item_id": "base-git", "status": "complete"}
     ],
     "hours": [
-      {"roster_key": "student:avery-quinn", "season_hours": 40, "all_time_hours": 113.5, "last_checkin": "2026-12-12"},
+      {"roster_key": "student:avery-quinn", "season_hours": 40, "all_time_hours": 113.5, "last_checkin": "2026-12-13T01:40:00Z"},
       {"roster_key": "student:nobody", "season_hours": 1}
     ]
   }$$::jsonb),
@@ -102,6 +102,11 @@ select results_eq(
   'select all_time_hours from public.person_hours',
   array[113.5::numeric],
   'sync: hours are replaced'
+);
+select results_eq(
+  'select last_checkin from public.person_hours',
+  array['2026-12-13T01:40:00Z'::timestamptz],
+  'sync: the last check-in is kept as a moment'
 );
 select throws_ok(
   $$select public.sync_skills('{"items": []}'::jsonb)$$,

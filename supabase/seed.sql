@@ -73,6 +73,6 @@ insert into public.skill_status (person_id, item_id, status, completed_at, parts
   ('aaaaaaaa-0000-4000-8000-000000000005', 'onb-discord', 'complete', '2026-08-20T18:00:00Z', 0, 0, '');
 
 insert into public.person_hours (person_id, season_hours, all_time_hours, last_checkin) values
-  ('aaaaaaaa-0000-4000-8000-000000000001', 38.5, 112, '2026-12-10'),
-  ('aaaaaaaa-0000-4000-8000-000000000002', 12, 12, '2026-12-06'),
-  ('aaaaaaaa-0000-4000-8000-000000000005', 64, 410.5, '2026-12-12');
+  ('aaaaaaaa-0000-4000-8000-000000000001', 38.5, 112, '2026-12-11T01:40:00Z'),
+  ('aaaaaaaa-0000-4000-8000-000000000002', 12, 12, '2026-12-06T22:15:00Z'),
+  ('aaaaaaaa-0000-4000-8000-000000000005', 64, 410.5, '2026-12-13T00:05:00Z');
