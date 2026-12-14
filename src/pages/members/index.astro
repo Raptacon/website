@@ -241,10 +241,14 @@ import Base from "../../layouts/Base.astro";
     return section;
   }
 
+  // Each render (page load, SIGNED_IN, sign-out) takes the next number; a
+  // render that a newer one has replaced leaves the page alone.
+  let renderCount = 0;
+
   // Progress for the signed-in person, and for their students if they're a
-  // parent. Row-level security decides what each query returns.
-  async function renderProgress(personId: string) {
-    progress.replaceChildren();
+  // parent, swapped in at once. Row-level security decides what each query
+  // returns.
+  async function renderProgress(personId: string, renderId: number) {
     const { data: mine, error: mineError } = await supabase
       .from("memberships")
       .select("kind, student_id")
@@ -291,6 +295,7 @@ import Base from "../../layouts/Base.astro";
     const boardRoles = new Set(
       (roles.data ?? []).filter((r) => r.category === "board").map((r) => r.id),
     );
+    const sections: HTMLElement[] = [];
     for (const id of ids) {
       const name = people.data?.find((p) => p.id === id)?.display_name ?? "";
       const personRoles = memberRoles(
@@ -299,7 +304,7 @@ import Base from "../../layouts/Base.astro";
           (h) => h.person_id === id && boardRoles.has(h.role_id),
         ),
       );
-      progress.append(
+      sections.push(
         personSection(
           id === personId ? "My progress" : `${name}'s progress`,
           personRoles,
@@ -311,10 +316,13 @@ import Base from "../../layouts/Base.astro";
         ),
       );
     }
+    if (renderId === renderCount) progress.replaceChildren(...sections);
   }
 
   async function render() {
+    const renderId = ++renderCount;
     const { data } = await supabase.auth.getSession();
+    if (renderId !== renderCount) return;
     if (!data.session) {
       show("out");
       return;
@@ -323,6 +331,7 @@ import Base from "../../layouts/Base.astro";
     // First sign-in links the account to its roster person; later calls
     // return the same person.
     const { data: link, error } = await supabase.rpc("link_my_account");
+    if (renderId !== renderCount) return;
     if (error) {
       show("in", `Sign-in worked, but linking failed: ${error.message}`);
       return;
@@ -346,13 +355,15 @@ import Base from "../../layouts/Base.astro";
       .select("display_name")
       .eq("id", personId)
       .single();
+    if (renderId !== renderCount) return;
     greeting.textContent = `Hello, ${person?.display_name ?? "there"}.`;
     show("in", "Loading your progress…");
     try {
-      await renderProgress(personId);
-      status.textContent = "";
+      await renderProgress(personId, renderId);
+      if (renderId === renderCount) status.textContent = "";
     } catch (e) {
-      status.textContent = `Couldn't load progress: ${(e as Error).message}`;
+      if (renderId === renderCount)
+        status.textContent = `Couldn't load progress: ${(e as Error).message}`;
     }
   }
 
@@ -366,6 +377,7 @@ import Base from "../../layouts/Base.astro";
   });
 
   document.getElementById("sign-out")!.addEventListener("click", async () => {
+    renderCount++;
     await supabase.auth.signOut();
     progress.replaceChildren();
     show("out", "Signed out.");
