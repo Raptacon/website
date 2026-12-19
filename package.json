@@ -30,7 +30,7 @@
   "devDependencies": {
     "prettier": "3.10.1",
     "prettier-plugin-astro": "1.1.2",
-    "supabase": "3.4.0",
+    "supabase": "3.5.0",
     "wrangler": "4.169.0"
   },
   "engines": {
