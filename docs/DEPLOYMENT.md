@@ -27,7 +27,7 @@ The Cloudflare API token is the one secret in the pipeline. A branch's code, and
 - **Before approving a preview,** check the pull request's Files tab: a change under `.github/` can change what the deploy job runs. If it touches `.github/`, review that first, or don't approve.
 - **Actions are pinned to commit SHAs** (a moved tag can't swap in new code); Dependabot proposes updates after 14 days. Every job's `permissions` is set, and checkout doesn't keep the GitHub token.
 - **`make check-workflows`** (zizmor) lints the workflows for injection, broad permissions and unpinned actions; CodeQL scans the code and the workflows.
-- **npm:** `.npmrc` refuses packages newer than 14 days, install scripts not listed in `package.json` `allowScripts`, and git or tarball dependencies; `make audit` checks registry signatures and known vulnerabilities. `overrides` pins `ws` (pulled in by Wrangler) to a fixed release.
+- **npm:** `.npmrc` refuses packages newer than 14 days, install scripts not listed in `package.json` `allowScripts`, and git or tarball dependencies; `make audit` checks registry signatures and known vulnerabilities. `overrides` moves svgo (pulled in by Astro) to css-select 7 and css-what 8, whose css-what and domutils releases fix denial-of-service advisories; svgo 4.1.0 asks for the older majors.
 - **Secrets in commits:** gitleaks over the full history in CI, and GitHub secret scanning with push protection.
 
 ## Security headers
