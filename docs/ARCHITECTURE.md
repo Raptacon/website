@@ -36,6 +36,7 @@ erDiagram
   people ||--o{ link_refusals : "matched"
   people ||--o{ skill_status : "has progress"
   skill_items ||--o{ skill_status : "for"
+  skill_items ||--o{ skill_parts : "has"
   people ||--o| person_hours : "has"
 
   people {
@@ -53,6 +54,8 @@ erDiagram
     text id PK "board-treasurer, subteam-lead:programming"
     text name
     text category "board, lead, committee, subteam-mentor"
+    text role "Roles-tab role: subteam-lead"
+    text tree "skill-tree id of its subteam, or blank"
   }
   role_holders {
     uuid person_id FK
@@ -83,6 +86,15 @@ erDiagram
     bool baseline
     text_array roles "member roles it applies to"
     text visibility "public, team, mentors, self"
+    text verify_method "signoff, auto, self, signature"
+    jsonb verify_by "who may sign it off"
+    text_array requires "prerequisite item ids"
+  }
+  skill_parts {
+    text item_id PK
+    text id PK
+    text name
+    jsonb verify_by "who may sign this part off"
   }
   skill_status {
     uuid person_id PK
@@ -109,7 +121,7 @@ erDiagram
 ```
 
 - `people`, `memberships`, `roles` and `role_holders` are a read copy of the roster, replaced by each sync. People the sync no longer sends become inactive, not deleted, so their account links survive.
-- `skill_items`, `skill_status` and `person_hours` are a read copy of the roster's SkillCatalog, SkillStatus and check-in hours, replaced by `sync_skills` each sync. The catalog is readable by anyone signed in; progress and hours follow "who sees whom" below.
+- `skill_items`, `skill_parts`, `skill_status` and `person_hours` are a read copy of the skill-tree catalog, the roster's SkillStatus and check-in hours, replaced by `sync_skills` each sync. The catalog and its parts, including each one's sign-off rule (`verify_by`, the skill tree's `verify.by`), are readable by anyone signed in; progress and hours follow "who sees whom" below. The catalog's season and version are kept in `private.skill_catalog`, which the API can't reach.
 - `sign_in_keys` and `link_refusals` are never readable through the API.
 - `account_links` is the only table the portal itself writes: `link_my_account()` adds a row on a person's first sign-in. Removing one is a lead-mentor action (Supabase dashboard, Table Editor).
 - An account belongs to its sign-in provider's permanent account ID (`auth.identities.provider_id`). A GitHub username freed and registered by someone else signs in as a different account, which can't link to a person who is already linked.

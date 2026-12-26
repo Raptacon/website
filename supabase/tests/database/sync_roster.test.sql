@@ -2,7 +2,7 @@
 -- Starts from the invented seed people; everything rolls back at the end.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(19);
+select plan(20);
 
 -- Only the service role may sync.
 set local role authenticated;
@@ -36,7 +36,10 @@ select is(
       {"roster_key": "adult:drew-lee", "kind": "parent", "student_roster_key": "student:avery-quinn"},
       {"roster_key": "adult:drew-lee", "kind": "mentor"}
     ],
-    "roles": [{"id": "committee-safety", "name": "Safety committee", "category": "committee"}],
+    "roles": [
+      {"id": "committee-safety", "name": "Safety committee", "category": "committee"},
+      {"id": "subteam-lead:programming", "name": "Programming subteam lead", "category": "lead", "role": "subteam-lead", "tree": "programming"}
+    ],
     "role_holders": [{"roster_key": "adult:drew-lee", "role_id": "committee-safety"}],
     "sign_in_keys": [
       {"kind": "github", "value": "Example-Avery", "roster_key": "student:avery-quinn"},
@@ -88,6 +91,11 @@ select results_eq(
   $$select role_id from public.role_holders$$,
   array['committee-safety'],
   'role holders are replaced by what was sent'
+);
+select results_eq(
+  $$select id, role, tree from public.roles where id in ('committee-safety', 'subteam-lead:programming') order by id$$,
+  $$values ('committee-safety', 'committee-safety', ''), ('subteam-lead:programming', 'subteam-lead', 'programming')$$,
+  'roles keep their role and subteam, from the id when not sent'
 );
 select results_eq(
   $$select kind || ':' || value from public.sign_in_keys order by 1$$,
