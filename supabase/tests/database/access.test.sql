@@ -40,7 +40,7 @@ select set_eq(
     where table_schema = 'public' and grantee = 'authenticated'$$,
   $$values ('account_links', 'SELECT'), ('memberships', 'SELECT'), ('people', 'SELECT'),
     ('role_holders', 'SELECT'), ('roles', 'SELECT'), ('skill_items', 'SELECT'),
-    ('skill_status', 'SELECT'), ('person_hours', 'SELECT')$$,
+    ('skill_status', 'SELECT'), ('person_hours', 'SELECT'), ('skill_parts', 'SELECT')$$,
   'signed in: select only, on the tables the portal reads'
 );
 

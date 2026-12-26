@@ -3,7 +3,7 @@
 -- rolls back at the end.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(18);
+select plan(25);
 
 insert into auth.users (id, email, email_confirmed_at) values
   ('bbbbbbbb-0000-4000-8000-000000000001', 'avery@school.test', now()),
@@ -19,6 +19,7 @@ insert into public.account_links (auth_user_id, person_id) values
 set local role anon;
 select throws_ok('select * from public.skill_status', '42501', null, 'signed out: progress is off limits');
 select throws_ok('select * from public.skill_items', '42501', null, 'signed out: catalog is off limits');
+select throws_ok('select * from public.skill_parts', '42501', null, 'signed out: parts are off limits');
 reset role;
 
 -- A student sees their own progress and hours, and the whole catalog.
@@ -64,6 +65,7 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub": "bbbbbbbb-0000-4000-8000-000000000009", "role": "authenticated"}';
 select is_empty('select 1 from public.skill_status', 'unlinked: sees no progress');
 select is_empty('select 1 from public.person_hours', 'unlinked: sees no hours');
+select throws_ok('select * from private.skill_catalog', '42501', null, 'signed in: the catalog''s season row is off limits');
 select throws_ok(
   $$select public.sync_skills('{"items": [{"id": "x", "name": "x"}]}'::jsonb)$$,
   '42501', null, 'signed in: cannot sync skills'
@@ -77,8 +79,15 @@ select is(
   public.sync_skills($${
     "items": [
       {"id": "onb-handbook", "name": "Read and sign the handbook", "tree_id": "onboarding", "tree_name": "Onboarding", "sort_order": 1, "roles": ["student", "parent"]},
-      {"id": "base-git", "name": "Git basics", "tree_id": "baseline", "tree_name": "Baseline", "sort_order": 2, "baseline": true}
+      {"id": "base-git", "name": "Git basics", "tree_id": "baseline", "tree_name": "Baseline", "sort_order": 2, "baseline": true,
+       "verify_method": "signoff", "requires": ["onb-handbook"],
+       "verify_by": {"any_of": [{"role": "subteam-mentor", "tree": "programming"}, {"role": "lead-mentor"}]},
+       "part_rules": [
+         {"id": "clone", "name": "Clone and branch", "by": {"role": "subteam-lead", "tree": "programming"}},
+         {"id": "merge", "name": "Merge a pull request", "by": {"role": "lead-mentor"}}
+       ]}
     ],
+    "catalog": {"season": "2026-27", "version": "abc123"},
     "status": [
       {"roster_key": "student:avery-quinn", "item_id": "base-git", "status": "complete", "completed_at": "2026-12-01T18:00:00Z", "verified_by": "Riley Park"},
       {"roster_key": "student:avery-quinn", "item_id": "retired-item", "status": "complete"},
@@ -89,7 +98,7 @@ select is(
       {"roster_key": "student:nobody", "season_hours": 1}
     ]
   }$$::jsonb),
-  '{"skill_items": 2, "skill_status": 1, "skill_status_skipped": 2, "person_hours": 1, "person_hours_skipped": 1}'::jsonb,
+  '{"skill_items": 2, "skill_parts": 2, "skill_status": 1, "skill_status_skipped": 2, "person_hours": 1, "person_hours_skipped": 1}'::jsonb,
   'sync: counts what it kept and skipped'
 );
 select results_eq('select count(*)::int from public.skill_items', array[2], 'sync: items not sent are removed');
@@ -107,6 +116,33 @@ select results_eq(
   'select last_checkin from public.person_hours',
   array['2026-12-13T01:40:00Z'::timestamptz],
   'sync: the last check-in is kept as a moment'
+);
+select results_eq(
+  $$select verify_method, verify_by -> 'any_of' -> 1 ->> 'role', requires from public.skill_items where id = 'base-git'$$,
+  $$values ('signoff', 'lead-mentor', array['onb-handbook'])$$,
+  'sync: an item keeps its verify method, rule and prerequisites'
+);
+select results_eq(
+  $$select verify_method, verify_by from public.skill_items where id = 'onb-handbook'$$,
+  $$values ('', null::jsonb)$$,
+  'sync: an item sent without rules has none'
+);
+select results_eq(
+  'select id, name, sort_order, verify_by ->> ''role'' from public.skill_parts order by sort_order',
+  $$values ('clone', 'Clone and branch', 0, 'subteam-lead'), ('merge', 'Merge a pull request', 1, 'lead-mentor')$$,
+  'sync: parts keep their order and rules'
+);
+reset role;
+select results_eq(
+  'select season, version from private.skill_catalog',
+  $$values ('2026-27', 'abc123')$$,
+  'sync: the catalog''s season and version are kept'
+);
+set local role service_role;
+select is(
+  (public.sync_skills('{"items": [{"id": "onb-handbook", "name": "Read and sign the handbook"}]}'::jsonb) ->> 'skill_parts')::int,
+  0,
+  'sync: parts of items no longer sent go'
 );
 select throws_ok(
   $$select public.sync_skills('{"items": []}'::jsonb)$$,
