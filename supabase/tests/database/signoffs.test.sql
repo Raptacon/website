@@ -6,15 +6,11 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(25);
 
--- Signed-in users can't call record_signoffs until it's released (ADR 0008).
-set local role authenticated;
-set local request.jwt.claims = '{"sub": "bbbbbbbb-0000-4000-8000-000000000005", "role": "authenticated"}';
-select throws_ok(
-  $$select public.record_signoffs('x', array[gen_random_uuid()], 'passed')$$,
-  '42501', null, 'before release: signed-in users cannot call record_signoffs'
+-- Released: signed-in users may call record_signoffs; it checks the rules.
+select ok(
+  has_function_privilege('authenticated', 'public.record_signoffs(text, uuid[], text, text, text, text, text)', 'execute'),
+  'released: signed-in users may call record_signoffs'
 );
-reset role;
-grant execute on function public.record_signoffs(text, uuid[], text, text, text, text, text) to authenticated;
 
 insert into auth.users (id, email, email_confirmed_at) values
   ('bbbbbbbb-0000-4000-8000-000000000001', 'avery@school.test', now()),

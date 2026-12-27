@@ -5,7 +5,7 @@
 -- Everything rolls back at the end.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(14);
+select plan(13);
 
 insert into auth.users (id, email, email_confirmed_at) values
   ('bbbbbbbb-0000-4000-8000-000000000001', 'avery@school.test', now()),
@@ -52,7 +52,7 @@ reset role;
 -- Riley, a mentor.
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "bbbbbbbb-0000-4000-8000-000000000005", "role": "authenticated"}';
-select is((public.my_signoff_skills() ->> 'enabled')::boolean, false, 'before release: the screen is off');
+select is((public.my_signoff_skills() ->> 'enabled')::boolean, true, 'released: the screen is on');
 select results_eq(
   $$select s ->> 'id', (s ->> 'can_pass')::boolean, (s ->> 'can_revoke')::boolean from my_test_skills order by 1$$,
   $$values ('t-any-mentor', true, true), ('t-lead-safety', false, true), ('t-mentors', true, true), ('t-prereq', true, true)$$,
@@ -111,13 +111,6 @@ select throws_like(
   $$select public.signoff_people('t-any-mentor')$$,
   '%signoff refused (not-allowed)%', 'student: cannot list people'
 );
-reset role;
-
--- Once signed-in users may record sign-offs, the screen turns on.
-grant execute on function public.record_signoffs(text, uuid[], text, text, text, text, text) to authenticated;
-set local role authenticated;
-set local request.jwt.claims = '{"sub": "bbbbbbbb-0000-4000-8000-000000000005", "role": "authenticated"}';
-select is((public.my_signoff_skills() ->> 'enabled')::boolean, true, 'after release: the screen is on');
 reset role;
 
 select * from finish();

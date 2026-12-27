@@ -3,9 +3,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(43);
--- Signed-in users can't call record_signoffs until it's released (ADR 0008);
--- the test grants it here, and the rollback takes it back.
-grant execute on function public.record_signoffs(text, uuid[], text, text, text, text, text) to authenticated;
 
 insert into public.people (id, roster_key, display_name, status) values
   ('5e5e5e5e-0000-4000-8000-000000000001', 'case:lee', 'Lee Hart', 'active'),
