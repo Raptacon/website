@@ -54,9 +54,14 @@ export const ONBOARDING_TREE = "onboarding";
 export const BASELINE_TREE = "baseline";
 
 // Member roles from a person's membership kinds, plus "board" for anyone
-// holding a board role.
-export function memberRoles(kinds: string[], boardMember: boolean): string[] {
-  const roles = new Set(kinds);
+// holding a board role, plus the conditions they hold (ccsd-volunteer), which
+// items name for conditional roles.
+export function memberRoles(
+  kinds: string[],
+  boardMember: boolean,
+  conditions: string[] = [],
+): string[] {
+  const roles = new Set([...kinds, ...conditions]);
   if (boardMember) roles.add("board");
   return [...roles];
 }
@@ -182,4 +187,58 @@ export function parseDate(value: string | null): Date | null {
     ? new Date(Number(plain[1]), Number(plain[2]) - 1, Number(plain[3]))
     : new Date(value);
   return isNaN(d.getTime()) ? null : d;
+}
+
+// Onboarding items that hold someone back, shown as notices above their
+// progress until done. Add an item here to give it a notice.
+export const NOTICE_ITEMS: Record<string, { title: string; text: string }> = {
+  "onb-handbook": {
+    title: "This season's team handbook isn't signed yet",
+    text: "Read and sign the handbook for this season. A lead mentor can send you the link.",
+  },
+  "onb-first-consent": {
+    title: "FIRST consent isn't done yet",
+    text: "FIRST needs a parent or guardian's consent in the FIRST Dashboard (my.firstinspires.org) before a student can go to events.",
+  },
+  "onb-emergency-info": {
+    title: "No emergency contact on file",
+    text: "Add an emergency contact, and any medical information we should know, to your sign-up. A lead mentor can update it for you.",
+  },
+  "onb-dues": {
+    title: "Team dues aren't paid yet",
+    text: "Pay through the team store, or talk to a lead mentor about a payment plan or scholarship.",
+  },
+  "onb-safety-test": {
+    title: "Safety test not passed yet",
+    text: "Pass the team safety test before working in the shop. Ask the safety mentor or a lead mentor to take it.",
+  },
+  "onb-shop-orientation": {
+    title: "Shop safety orientation not done yet",
+    text: "Do the shop safety orientation before using shop tools. Ask the safety mentor or a lead mentor.",
+  },
+};
+
+export interface Notice {
+  id: string;
+  title: string;
+  text: string;
+}
+
+// The notices for one person: each NOTICE_ITEMS item in the catalog that
+// applies to their roles and isn't complete, in NOTICE_ITEMS order.
+export function notices(
+  items: SkillItem[],
+  statuses: SkillStatus[],
+  roles: string[],
+): Notice[] {
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const done = new Set(
+    statuses.filter((s) => s.status === "complete").map((s) => s.item_id),
+  );
+  return Object.entries(NOTICE_ITEMS)
+    .filter(([id]) => {
+      const item = byId.get(id);
+      return item && appliesTo(item, roles) && !done.has(id);
+    })
+    .map(([id, n]) => ({ id, ...n }));
 }

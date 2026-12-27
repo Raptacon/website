@@ -5,6 +5,7 @@ import {
   hoursLine,
   linkedSkill,
   memberRoles,
+  notices,
   parseDate,
   skillIdFromHash,
 } from "../src/lib/progress.ts";
@@ -109,6 +110,13 @@ test("trees show only what the person has started, with counts", () => {
   assert.equal(p.trees[0].items[1].partsTotal, 3);
 });
 
+test("conditions held count as roles for conditional items", () => {
+  assert.deepEqual(memberRoles(["mentor"], false, ["ccsd-volunteer"]).sort(), [
+    "ccsd-volunteer",
+    "mentor",
+  ]);
+});
+
 test("board role is added for board role holders", () => {
   assert.deepEqual(memberRoles(["parent"], true).sort(), ["board", "parent"]);
   assert.deepEqual(memberRoles(["student", "student"], false), ["student"]);
@@ -160,4 +168,33 @@ test("a linked skill has the person's status, listed or not", () => {
 test("a linked skill for other roles says so; an unknown one is null", () => {
   assert.equal(linkedSkill(items, [], ["student"], "onb-ypp").forRoles, false);
   assert.equal(linkedSkill(items, [], ["student"], "retired-skill"), null);
+});
+
+test("notices: unfinished dues and safety items that apply, in a fixed order", () => {
+  const items = [
+    item("onb-shop-orientation", "onboarding", {
+      roles: ["student", "mentor"],
+    }),
+    item("onb-safety-test", "onboarding", { roles: ["student", "mentor"] }),
+    item("onb-dues", "onboarding", { roles: ["student"] }),
+    item("onb-handbook", "onboarding", { roles: ["student"] }),
+    item("onb-photo-release", "onboarding", { roles: ["student"] }),
+  ];
+  const done = [
+    { item_id: "onb-safety-test", status: "complete" },
+    { item_id: "onb-handbook", status: "complete" },
+  ];
+  assert.deepEqual(
+    notices(items, done, ["student"]).map((n) => n.id),
+    ["onb-dues", "onb-shop-orientation"],
+  );
+  assert.deepEqual(
+    notices(items, [], ["mentor"]).map((n) => n.id),
+    ["onb-safety-test", "onb-shop-orientation"],
+  );
+  assert.deepEqual(notices(items, [], ["parent"]), []);
+});
+
+test("notices: an item missing from the catalog gives no notice", () => {
+  assert.deepEqual(notices([], [], ["student"]), []);
 });
