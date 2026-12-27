@@ -2,7 +2,7 @@
 -- Don't edit: change the JSON and run `npm run signoff-cases`.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(40);
+select plan(43);
 -- Signed-in users can't call record_signoffs until it's released (ADR 0008);
 -- the test grants it here, and the rollback takes it back.
 grant execute on function public.record_signoffs(text, uuid[], text, text, text, text, text) to authenticated;
@@ -71,7 +71,10 @@ insert into public.skill_items (id, name, roles, parts, verify_method, verify_by
   ('c-dues-receipt', 'Dues receipt', array['student']::text[], 0, 'signoff', '{"role":"board-treasurer"}'::jsonb, array[]::text[], false),
   ('c-odd-rule', 'Rule the portal doesn''t know', array['student']::text[], 0, 'signoff', '{"person":"@someone"}'::jsonb, array[]::text[], false),
   ('c-handbook', 'Read and sign the team handbook', array['student', 'parent', 'mentor', 'volunteer']::text[], 0, 'signature', null, array[]::text[], false),
-  ('c-ccsd-forms', 'CCSD volunteer forms', array['ccsd-volunteer']::text[], 0, 'signoff', '{"role":"lead-mentor"}'::jsonb, array[]::text[], false);
+  ('c-ccsd-forms', 'CCSD volunteer forms', array['ccsd-volunteer']::text[], 0, 'signoff', '{"role":"lead-mentor"}'::jsonb, array[]::text[], false),
+  ('c-student-rule', 'Rule naming students', array['student']::text[], 0, 'signoff', '{"role":"student"}'::jsonb, array[]::text[], false),
+  ('c-volunteer-rule', 'Rule naming volunteers', array['student']::text[], 0, 'signoff', '{"role":"volunteer"}'::jsonb, array[]::text[], false),
+  ('c-condition-rule', 'Rule naming a condition', array['student']::text[], 0, 'signoff', '{"role":"ccsd-volunteer"}'::jsonb, array[]::text[], false);
 insert into public.skill_parts (item_id, id, name, sort_order, verify_by) values
   ('c-prog-sim', 'a', 'Breakpoints', 0, '{"role":"subteam-lead","tree":"programming"}'::jsonb),
   ('c-prog-sim', 'b', 'The sim', 1, '{"role":"lead-mentor"}'::jsonb);
@@ -357,6 +360,24 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"5f5f5f5f-0000-4000-8000-000000000010","role":"authenticated"}';
 select set_config('test.result', (select public.record_signoffs(item_id => 'c-ccsd-forms', people => array['5e5e5e5e-0000-4000-8000-000000000015']::uuid[], result => 'passed', part => ''))::text, true);
 select is((current_setting('test.result')::jsonb ->> 'recorded')::int, 1, '38. a registered CCSD volunteer gets the CCSD item');
+reset role;
+
+-- 39. ana → ben: c-student-rule, passed
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"5f5f5f5f-0000-4000-8000-000000000004","role":"authenticated"}';
+select throws_like('select public.record_signoffs(item_id => ''c-student-rule'', people => array[''5e5e5e5e-0000-4000-8000-000000000005'']::uuid[], result => ''passed'', part => '''')', '%signoff refused (not-allowed)%', '39. a rule can''t make every student a signer');
+reset role;
+
+-- 40. val → ana: c-volunteer-rule, passed
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"5f5f5f5f-0000-4000-8000-000000000013","role":"authenticated"}';
+select throws_like('select public.record_signoffs(item_id => ''c-volunteer-rule'', people => array[''5e5e5e5e-0000-4000-8000-000000000004'']::uuid[], result => ''passed'', part => '''')', '%signoff refused (not-allowed)%', '40. a rule can''t make every volunteer a signer');
+reset role;
+
+-- 41. ida → ana: c-condition-rule, passed
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"5f5f5f5f-0000-4000-8000-000000000015","role":"authenticated"}';
+select throws_like('select public.record_signoffs(item_id => ''c-condition-rule'', people => array[''5e5e5e5e-0000-4000-8000-000000000004'']::uuid[], result => ''passed'', part => '''')', '%signoff refused (not-allowed)%', '41. a condition like ccsd-volunteer isn''t a sign-off role');
 reset role;
 
 select * from finish();

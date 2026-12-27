@@ -84,6 +84,9 @@ import Base from "../../layouts/Base.astro";
   <div class="bar" id="bar" hidden>
     <div class="inner">
       <span class="summary" id="summary"></span>
+      <button class="link" id="cancel-revoke" type="button" hidden>
+        Cancel
+      </button>
       <button class="primary" id="submit" type="button" disabled>
         Sign off
       </button>
@@ -349,6 +352,10 @@ import Base from "../../layouts/Base.astro";
     color: #131611;
     font-weight: 700;
   }
+  :global(.primary.danger) {
+    background: var(--danger, #9b2c1f);
+    color: #fff;
+  }
   :global(.primary:disabled) {
     background: var(--line);
     color: var(--muted);
@@ -417,6 +424,8 @@ import Base from "../../layouts/Base.astro";
     result: "passed" as Result,
     picked: new Set<string>(),
     showDone: false,
+    // A revoke asks once more before it's recorded.
+    confirming: false,
   };
 
   // Elements built with text only (textContent), never HTML strings.
@@ -679,7 +688,16 @@ import Base from "../../layouts/Base.astro";
     const needsPart = Boolean(s?.parts.length) && !state.part;
     const btn = $("submit") as HTMLButtonElement;
     btn.disabled = !s || !n || needsPart || !results().includes(state.result);
-    btn.textContent = submitLabel(state.result, n);
+    btn.textContent = state.confirming
+      ? `Yes, revoke · ${n} ${n === 1 ? "person" : "people"}`
+      : submitLabel(state.result, n);
+    btn.classList.toggle("danger", state.result === "revoke");
+    $("cancel-revoke").hidden = !state.confirming;
+    if (state.confirming) {
+      $("summary").textContent =
+        "This takes the skill back. They'll need to be signed off again.";
+      return;
+    }
     const warned = people.filter(
       (p) => state.picked.has(p.id) && prerequisiteWarning(p, state.result),
     ).length;
@@ -695,6 +713,7 @@ import Base from "../../layouts/Base.astro";
   }
 
   function render() {
+    state.confirming = false;
     renderSkill();
     renderResults();
     renderPeople();
@@ -704,9 +723,20 @@ import Base from "../../layouts/Base.astro";
   $("skill-search").addEventListener("input", renderSkill);
   $("people-search").addEventListener("input", renderPeople);
 
+  $("cancel-revoke").addEventListener("click", () => {
+    state.confirming = false;
+    renderBar();
+  });
+
   $("submit").addEventListener("click", async () => {
     const s = skill();
     if (!s) return;
+    if (state.result === "revoke" && !state.confirming) {
+      state.confirming = true;
+      renderBar();
+      return;
+    }
+    state.confirming = false;
     const btn = $("submit") as HTMLButtonElement;
     btn.disabled = true;
     status.textContent = "Recording…";
