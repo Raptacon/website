@@ -3,7 +3,7 @@
 -- rolls back at the end.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(25);
+select plan(26);
 
 insert into auth.users (id, email, email_confirmed_at) values
   ('bbbbbbbb-0000-4000-8000-000000000001', 'avery@school.test', now()),
@@ -80,7 +80,7 @@ select is(
     "items": [
       {"id": "onb-handbook", "name": "Read and sign the handbook", "tree_id": "onboarding", "tree_name": "Onboarding", "sort_order": 1, "roles": ["student", "parent"]},
       {"id": "base-git", "name": "Git basics", "tree_id": "baseline", "tree_name": "Baseline", "sort_order": 2, "baseline": true,
-       "verify_method": "signoff", "requires": ["onb-handbook"],
+       "verify_method": "signoff", "requires": ["onb-handbook"], "safety": true,
        "verify_by": {"any_of": [{"role": "subteam-mentor", "tree": "programming"}, {"role": "lead-mentor"}]},
        "part_rules": [
          {"id": "clone", "name": "Clone and branch", "by": {"role": "subteam-lead", "tree": "programming"}},
@@ -126,6 +126,11 @@ select results_eq(
   $$select verify_method, verify_by from public.skill_items where id = 'onb-handbook'$$,
   $$values ('', null::jsonb)$$,
   'sync: an item sent without rules has none'
+);
+select results_eq(
+  $$select id, safety from public.skill_items order by id$$,
+  $$values ('base-git', true), ('onb-handbook', false)$$,
+  'sync: the safety flag is kept, false when not sent'
 );
 select results_eq(
   'select id, name, sort_order, verify_by ->> ''role'' from public.skill_parts order by sort_order',

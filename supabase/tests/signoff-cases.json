@@ -1,0 +1,432 @@
+{
+  "about": "Skill sign-off cases shared by the portal (record_signoffs, pgTAP) and the onboarding system (evaluateSignoff_, Jest), so both apply the same rules (onboarding ADR 0008). Invented people only. scripts/signoff-cases.mjs turns this file into supabase/tests/database/signoff_cases.test.sql; edit this file, then run `npm run signoff-cases`.",
+  "people": {
+    "lee": {
+      "name": "Lee Hart",
+      "memberships": ["student"],
+      "roles": ["subteam-lead:programming"]
+    },
+    "mia": {
+      "name": "Mia Lund",
+      "memberships": ["student"],
+      "roles": ["subteam-lead:programming"]
+    },
+    "sky": {
+      "name": "Sky Reed",
+      "memberships": ["student"],
+      "roles": ["safety-captain"]
+    },
+    "ana": { "name": "Ana Diaz", "memberships": ["student"] },
+    "ben": { "name": "Ben Cole", "memberships": ["student"] },
+    "jordan": { "name": "Jordan Hale", "memberships": ["student"] },
+    "dee": { "name": "Dee Fox", "memberships": ["student"], "active": false },
+    "pat": {
+      "name": "Pat Moss",
+      "memberships": ["mentor"],
+      "roles": ["subteam-mentor:programming"]
+    },
+    "eli": {
+      "name": "Eli Moon",
+      "memberships": ["mentor"],
+      "roles": ["subteam-mentor:electronics"]
+    },
+    "lou": {
+      "name": "Lou Marsh",
+      "memberships": ["mentor"],
+      "roles": ["lead-mentor"]
+    },
+    "casey": {
+      "name": "Casey Hale",
+      "memberships": ["mentor", { "parent": "jordan" }],
+      "roles": ["subteam-mentor:programming"]
+    },
+    "cam": { "name": "Cam Diaz", "memberships": [{ "parent": "ana" }] },
+    "val": { "name": "Val Ng", "memberships": ["volunteer"] },
+    "bo": {
+      "name": "Bo Tran",
+      "memberships": ["volunteer"],
+      "roles": ["board-treasurer"]
+    }
+  },
+  "roles": {
+    "subteam-lead:programming": {
+      "role": "subteam-lead",
+      "tree": "programming",
+      "category": "lead"
+    },
+    "subteam-mentor:programming": {
+      "role": "subteam-mentor",
+      "tree": "programming",
+      "category": "subteam-mentor"
+    },
+    "subteam-mentor:electronics": {
+      "role": "subteam-mentor",
+      "tree": "electronics",
+      "category": "subteam-mentor"
+    },
+    "lead-mentor": {
+      "role": "lead-mentor",
+      "tree": "",
+      "category": "subteam-mentor"
+    },
+    "safety-captain": {
+      "role": "safety-captain",
+      "tree": "",
+      "category": "lead"
+    },
+    "board-treasurer": {
+      "role": "board-treasurer",
+      "tree": "",
+      "category": "board"
+    }
+  },
+  "items": {
+    "c-glasses": {
+      "name": "Your safety glasses",
+      "roles": ["student"],
+      "method": "signoff",
+      "safety": true,
+      "by": { "role": "mentor" }
+    },
+    "c-prog-git": {
+      "name": "Git basics",
+      "roles": ["student", "mentor"],
+      "method": "signoff",
+      "requires": ["c-glasses"],
+      "by": {
+        "any_of": [
+          { "role": "subteam-lead", "tree": "programming" },
+          { "role": "subteam-mentor", "tree": "programming" }
+        ]
+      }
+    },
+    "c-elec-crimp": {
+      "name": "Crimp 1",
+      "roles": ["student"],
+      "method": "signoff",
+      "by": {
+        "any_of": [
+          { "role": "subteam-mentor", "tree": "electronics" },
+          { "role": "lead-mentor" }
+        ]
+      }
+    },
+    "c-prog-sim": {
+      "name": "Debugging and the robot sim",
+      "roles": ["student"],
+      "method": "signoff",
+      "parts": [
+        {
+          "id": "a",
+          "name": "Breakpoints",
+          "by": { "role": "subteam-lead", "tree": "programming" }
+        },
+        { "id": "b", "name": "The sim", "by": { "role": "lead-mentor" } }
+      ]
+    },
+    "c-lathe": {
+      "name": "Lathe",
+      "roles": ["student"],
+      "method": "signoff",
+      "safety": true,
+      "by": { "role": "subteam-mentor", "tree": "manufacturing" }
+    },
+    "c-mentor-only": {
+      "name": "Mentor orientation",
+      "roles": ["mentor"],
+      "method": "signoff",
+      "by": { "role": "lead-mentor" }
+    },
+    "c-parent-meeting": {
+      "name": "Parent meeting",
+      "roles": ["parent"],
+      "method": "signoff",
+      "by": { "role": "lead-mentor" }
+    },
+    "c-dues-receipt": {
+      "name": "Dues receipt",
+      "roles": ["student"],
+      "method": "signoff",
+      "by": { "role": "board-treasurer" }
+    },
+    "c-odd-rule": {
+      "name": "Rule the portal doesn't know",
+      "roles": ["student"],
+      "method": "signoff",
+      "by": { "person": "@someone" }
+    },
+    "c-handbook": {
+      "name": "Read and sign the team handbook",
+      "roles": ["student", "parent", "mentor", "volunteer"],
+      "method": "signature"
+    }
+  },
+  "complete": [{ "person": "ben", "item": "c-glasses" }],
+  "cases": [
+    {
+      "signer": "pat",
+      "item": "c-prog-git",
+      "people": ["ana"],
+      "expect": "ok",
+      "note_has": "c-glasses",
+      "why": "a programming mentor passes a student; the missing prerequisite is noted"
+    },
+    {
+      "signer": "pat",
+      "item": "c-prog-git",
+      "people": ["ben"],
+      "expect": "ok",
+      "note_has": "",
+      "why": "no note when the prerequisite is complete"
+    },
+    {
+      "signer": "lee",
+      "item": "c-prog-git",
+      "people": ["ana"],
+      "expect": "ok",
+      "why": "a student subteam lead passes a student on their tree"
+    },
+    {
+      "signer": "lee",
+      "item": "c-prog-git",
+      "people": ["mia"],
+      "expect": "ok",
+      "why": "peer subteam leads may sign each other off"
+    },
+    {
+      "signer": "eli",
+      "item": "c-prog-git",
+      "people": ["ana"],
+      "expect": "not-allowed",
+      "why": "an electronics mentor can't pass a programming skill"
+    },
+    {
+      "signer": "ana",
+      "item": "c-prog-git",
+      "people": ["ben"],
+      "expect": "not-allowed",
+      "why": "a student without a role can't sign off"
+    },
+    {
+      "signer": "pat",
+      "item": "c-prog-git",
+      "people": ["pat"],
+      "expect": "self",
+      "why": "nobody signs off themselves"
+    },
+    {
+      "signer": "pat",
+      "item": "c-prog-git",
+      "people": ["ana", "pat"],
+      "expect": "self",
+      "why": "one refusal records nothing for anyone"
+    },
+    {
+      "signer": "casey",
+      "item": "c-prog-git",
+      "people": ["jordan"],
+      "expect": "own-child",
+      "why": "a mentor can't sign off their own child"
+    },
+    {
+      "signer": "casey",
+      "item": "c-prog-git",
+      "people": ["ana"],
+      "expect": "ok",
+      "why": "the same mentor signs off someone else's child"
+    },
+    {
+      "signer": "lou",
+      "item": "c-mentor-only",
+      "people": ["ana"],
+      "expect": "not-for-role",
+      "why": "a student can't get a mentor-only item"
+    },
+    {
+      "signer": "lou",
+      "item": "c-mentor-only",
+      "people": ["pat"],
+      "expect": "ok",
+      "why": "a mentor gets a mentor item"
+    },
+    {
+      "signer": "lou",
+      "item": "c-parent-meeting",
+      "people": ["cam"],
+      "expect": "ok",
+      "why": "a parent can be signed off on a parent item"
+    },
+    {
+      "signer": "lou",
+      "item": "c-prog-git",
+      "people": ["cam"],
+      "expect": "not-for-role",
+      "why": "a parent can't get a student item"
+    },
+    {
+      "signer": "pat",
+      "item": "c-prog-git",
+      "people": ["dee"],
+      "expect": "not-member",
+      "why": "an inactive student can't be signed off"
+    },
+    {
+      "signer": "dee",
+      "item": "c-glasses",
+      "people": ["ana"],
+      "expect": "signer",
+      "why": "an inactive person can't sign off"
+    },
+    {
+      "signer": "lee",
+      "item": "c-prog-git",
+      "people": ["ana"],
+      "result": "revoke",
+      "expect": "ok",
+      "why": "whoever may pass a skill may revoke it"
+    },
+    {
+      "signer": "eli",
+      "item": "c-prog-git",
+      "people": ["ana"],
+      "result": "revoke",
+      "expect": "not-allowed",
+      "why": "a mentor of another tree can't revoke it"
+    },
+    {
+      "signer": "lou",
+      "item": "c-prog-git",
+      "people": ["ana"],
+      "result": "revoke",
+      "expect": "ok",
+      "why": "the lead mentor can revoke anything"
+    },
+    {
+      "signer": "eli",
+      "item": "c-lathe",
+      "people": ["ana"],
+      "expect": "not-allowed",
+      "why": "passing a safety item still follows its rule"
+    },
+    {
+      "signer": "eli",
+      "item": "c-lathe",
+      "people": ["ana"],
+      "result": "revoke",
+      "expect": "ok",
+      "why": "any mentor can revoke a safety item"
+    },
+    {
+      "signer": "sky",
+      "item": "c-lathe",
+      "people": ["ana"],
+      "result": "revoke",
+      "expect": "ok",
+      "why": "the safety captain can revoke a safety item"
+    },
+    {
+      "signer": "lee",
+      "item": "c-lathe",
+      "people": ["ana"],
+      "result": "revoke",
+      "expect": "not-allowed",
+      "why": "a subteam lead can't revoke another tree's safety item"
+    },
+    {
+      "signer": "lee",
+      "item": "c-prog-sim",
+      "part": "a",
+      "people": ["ana"],
+      "expect": "ok",
+      "why": "a part follows its own rule"
+    },
+    {
+      "signer": "lee",
+      "item": "c-prog-sim",
+      "part": "b",
+      "people": ["ana"],
+      "expect": "not-allowed",
+      "why": "another part needs the lead mentor"
+    },
+    {
+      "signer": "pat",
+      "item": "c-prog-sim",
+      "people": ["ana"],
+      "expect": "part-required",
+      "why": "an item with parts needs a part"
+    },
+    {
+      "signer": "lou",
+      "item": "c-prog-sim",
+      "part": "z",
+      "people": ["ana"],
+      "expect": "unknown-part",
+      "why": "the part must exist"
+    },
+    {
+      "signer": "pat",
+      "item": "c-prog-git",
+      "part": "a",
+      "people": ["ana"],
+      "expect": "unknown-part",
+      "why": "an item without parts takes none"
+    },
+    {
+      "signer": "bo",
+      "item": "c-dues-receipt",
+      "people": ["ana"],
+      "expect": "ok",
+      "why": "a board role signs off what names it"
+    },
+    {
+      "signer": "val",
+      "item": "c-glasses",
+      "people": ["ana"],
+      "expect": "not-allowed",
+      "why": "a volunteer isn't a mentor"
+    },
+    {
+      "signer": "pat",
+      "item": "c-glasses",
+      "people": ["ana"],
+      "expect": "ok",
+      "why": "any mentor passes an any-mentor item"
+    },
+    {
+      "signer": "pat",
+      "item": "c-handbook",
+      "people": ["ana"],
+      "expect": "not-signoff",
+      "why": "a signature item isn't signed off by others"
+    },
+    {
+      "signer": "pat",
+      "item": "c-no-such-item",
+      "people": ["ana"],
+      "expect": "unknown-item",
+      "why": "the item must be in the catalog"
+    },
+    {
+      "signer": "pat",
+      "item": "c-odd-rule",
+      "people": ["ana"],
+      "expect": "not-allowed",
+      "why": "a rule shape the checks don't know is refused"
+    },
+    {
+      "signer": "pat",
+      "item": "c-prog-git",
+      "people": ["ana"],
+      "result": "not_yet",
+      "expect": "ok",
+      "why": "\"Not yet\" follows the pass rule"
+    },
+    {
+      "signer": "lou",
+      "item": "c-elec-crimp",
+      "people": ["ana", "ben"],
+      "expect": "ok",
+      "why": "several people in one call"
+    }
+  ]
+}
