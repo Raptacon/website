@@ -238,6 +238,30 @@
       "by": {
         "role": "lead-mentor"
       }
+    },
+    "c-student-rule": {
+      "name": "Rule naming students",
+      "roles": ["student"],
+      "method": "signoff",
+      "by": {
+        "role": "student"
+      }
+    },
+    "c-volunteer-rule": {
+      "name": "Rule naming volunteers",
+      "roles": ["student"],
+      "method": "signoff",
+      "by": {
+        "role": "volunteer"
+      }
+    },
+    "c-condition-rule": {
+      "name": "Rule naming a condition",
+      "roles": ["student"],
+      "method": "signoff",
+      "by": {
+        "role": "ccsd-volunteer"
+      }
     }
   },
   "complete": [
@@ -525,6 +549,27 @@
       "people": ["ida"],
       "expect": "ok",
       "why": "a registered CCSD volunteer gets the CCSD item"
+    },
+    {
+      "signer": "ana",
+      "item": "c-student-rule",
+      "people": ["ben"],
+      "expect": "not-allowed",
+      "why": "a rule can't make every student a signer"
+    },
+    {
+      "signer": "val",
+      "item": "c-volunteer-rule",
+      "people": ["ana"],
+      "expect": "not-allowed",
+      "why": "a rule can't make every volunteer a signer"
+    },
+    {
+      "signer": "ida",
+      "item": "c-condition-rule",
+      "people": ["ana"],
+      "expect": "not-allowed",
+      "why": "a condition like ccsd-volunteer isn't a sign-off role"
     }
   ]
 }
