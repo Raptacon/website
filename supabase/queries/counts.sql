@@ -6,6 +6,13 @@ select
   (select count(*) from public.memberships where kind = 'parent') as parent_links,
   (select count(*) from public.memberships where kind = 'mentor') as mentors,
   (select count(*) from public.memberships where kind = 'volunteer') as volunteers,
+  (select count(*) from public.people where mentor_ypp_pending) as mentors_ypp_pending,
+  (select count(*) from public.people where parent_unlinked) as parents_unlinked,
+  (select count(*) from public.role_holders h join public.roles r on r.id = h.role_id
+    where r.role = 'ccsd-volunteer') as ccsd_volunteers,
+  (select count(*) from public.role_holders h join public.roles r on r.id = h.role_id
+    where r.role = 'ccsd-applicant') as ccsd_applicants,
+  (select count(*) from public.skill_signoffs) as skill_signoffs,
   (select count(*) from public.roles) as roles,
   (select count(*) from public.role_holders) as role_holders,
   (select count(*) from public.sign_in_keys) as sign_in_keys,
