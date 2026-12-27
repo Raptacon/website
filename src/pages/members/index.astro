@@ -14,6 +14,11 @@ import Base from "../../layouts/Base.astro";
 
   <section id="signed-in" hidden>
     <p id="greeting"></p>
+    <p id="signoff-link" hidden>
+      <a class="button" href="/members/signoff/">
+        Sign off skills
+      </a>
+    </p>
     <section id="ypp" class="notice" hidden>
       <h2>Finish FIRST Youth Protection</h2>
       <p>
@@ -46,6 +51,15 @@ import Base from "../../layouts/Base.astro";
 </Base>
 
 <style>
+  .button {
+    display: inline-block;
+    padding: 0.6rem 1rem;
+    border-radius: 0.5rem;
+    background: var(--green);
+    color: #131611;
+    font-weight: 700;
+    text-decoration: none;
+  }
   .notice,
   #progress :global(.notice) {
     display: grid;
@@ -172,12 +186,20 @@ import Base from "../../layouts/Base.astro";
   const greeting = document.getElementById("greeting")!;
   const progress = document.getElementById("progress")!;
   const yppNotice = document.getElementById("ypp")!;
+  const signoffLink = document.getElementById("signoff-link")!;
+
+  // The skill tree's sign-off links (#signoff-<skill id>) open the sign-off
+  // page.
+  if (location.hash.startsWith("#signoff-")) {
+    location.replace(`/members/signoff/${location.hash}`);
+  }
   const unlinkedNotice = document.getElementById("unlinked-parent")!;
   const status = document.getElementById("status")!;
 
   function show(section: "out" | "in", message = "") {
     if (section === "out") {
       yppNotice.hidden = true;
+      signoffLink.hidden = true;
       unlinkedNotice.hidden = true;
     }
     signedOut.hidden = section !== "out";
@@ -541,6 +563,11 @@ import Base from "../../layouts/Base.astro";
     yppNotice.hidden = !person?.mentor_ypp_pending;
     // A parent whose student's sign-up doesn't name their email.
     unlinkedNotice.hidden = !person?.parent_unlinked;
+    // Anyone who can sign off a skill, once signing off here is turned on.
+    supabase.rpc("my_signoff_skills").then(({ data }) => {
+      if (renderId !== renderCount) return;
+      signoffLink.hidden = !(data?.enabled && data.skills?.length);
+    });
     show("in", "Loading your progress…");
     try {
       await renderProgress(personId, renderId);
