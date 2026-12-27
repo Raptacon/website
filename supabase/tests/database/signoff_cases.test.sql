@@ -2,7 +2,7 @@
 -- Don't edit: change the JSON and run `npm run signoff-cases`.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(38);
+select plan(40);
 -- Signed-in users can't call record_signoffs until it's released (ADR 0008);
 -- the test grants it here, and the rollback takes it back.
 grant execute on function public.record_signoffs(text, uuid[], text, text, text, text, text) to authenticated;
@@ -21,7 +21,8 @@ insert into public.people (id, roster_key, display_name, status) values
   ('5e5e5e5e-0000-4000-8000-000000000011', 'case:casey', 'Casey Hale', 'active'),
   ('5e5e5e5e-0000-4000-8000-000000000012', 'case:cam', 'Cam Diaz', 'active'),
   ('5e5e5e5e-0000-4000-8000-000000000013', 'case:val', 'Val Ng', 'active'),
-  ('5e5e5e5e-0000-4000-8000-000000000014', 'case:bo', 'Bo Tran', 'active');
+  ('5e5e5e5e-0000-4000-8000-000000000014', 'case:bo', 'Bo Tran', 'active'),
+  ('5e5e5e5e-0000-4000-8000-000000000015', 'case:ida', 'Ida Shaw', 'active');
 insert into public.memberships (person_id, kind, student_id) values
   ('5e5e5e5e-0000-4000-8000-000000000001', 'student', null),
   ('5e5e5e5e-0000-4000-8000-000000000002', 'student', null),
@@ -37,14 +38,16 @@ insert into public.memberships (person_id, kind, student_id) values
   ('5e5e5e5e-0000-4000-8000-000000000011', 'parent', '5e5e5e5e-0000-4000-8000-000000000006'),
   ('5e5e5e5e-0000-4000-8000-000000000012', 'parent', '5e5e5e5e-0000-4000-8000-000000000004'),
   ('5e5e5e5e-0000-4000-8000-000000000013', 'volunteer', null),
-  ('5e5e5e5e-0000-4000-8000-000000000014', 'volunteer', null);
+  ('5e5e5e5e-0000-4000-8000-000000000014', 'volunteer', null),
+  ('5e5e5e5e-0000-4000-8000-000000000015', 'mentor', null);
 insert into public.roles (id, name, category, role, tree) values
   ('subteam-lead:programming', 'subteam-lead:programming', 'lead', 'subteam-lead', 'programming'),
   ('subteam-mentor:programming', 'subteam-mentor:programming', 'subteam-mentor', 'subteam-mentor', 'programming'),
   ('subteam-mentor:electronics', 'subteam-mentor:electronics', 'subteam-mentor', 'subteam-mentor', 'electronics'),
   ('lead-mentor', 'lead-mentor', 'subteam-mentor', 'lead-mentor', ''),
   ('safety-captain', 'safety-captain', 'lead', 'safety-captain', ''),
-  ('board-treasurer', 'board-treasurer', 'board', 'board-treasurer', '')
+  ('board-treasurer', 'board-treasurer', 'board', 'board-treasurer', ''),
+  ('ccsd-volunteer', 'ccsd-volunteer', 'condition', 'ccsd-volunteer', '')
 on conflict (id) do update set category = excluded.category, role = excluded.role, tree = excluded.tree;
 insert into public.role_holders (person_id, role_id) values
   ('5e5e5e5e-0000-4000-8000-000000000001', 'subteam-lead:programming'),
@@ -53,8 +56,10 @@ insert into public.role_holders (person_id, role_id) values
   ('5e5e5e5e-0000-4000-8000-000000000008', 'subteam-mentor:programming'),
   ('5e5e5e5e-0000-4000-8000-000000000009', 'subteam-mentor:electronics'),
   ('5e5e5e5e-0000-4000-8000-000000000010', 'lead-mentor'),
+  ('5e5e5e5e-0000-4000-8000-000000000010', 'ccsd-volunteer'),
   ('5e5e5e5e-0000-4000-8000-000000000011', 'subteam-mentor:programming'),
-  ('5e5e5e5e-0000-4000-8000-000000000014', 'board-treasurer');
+  ('5e5e5e5e-0000-4000-8000-000000000014', 'board-treasurer'),
+  ('5e5e5e5e-0000-4000-8000-000000000015', 'ccsd-volunteer');
 insert into public.skill_items (id, name, roles, parts, verify_method, verify_by, requires, safety) values
   ('c-glasses', 'Your safety glasses', array['student']::text[], 0, 'signoff', '{"role":"mentor"}'::jsonb, array[]::text[], true),
   ('c-prog-git', 'Git basics', array['student', 'mentor']::text[], 0, 'signoff', '{"any_of":[{"role":"subteam-lead","tree":"programming"},{"role":"subteam-mentor","tree":"programming"}]}'::jsonb, array['c-glasses']::text[], false),
@@ -65,7 +70,8 @@ insert into public.skill_items (id, name, roles, parts, verify_method, verify_by
   ('c-parent-meeting', 'Parent meeting', array['parent']::text[], 0, 'signoff', '{"role":"lead-mentor"}'::jsonb, array[]::text[], false),
   ('c-dues-receipt', 'Dues receipt', array['student']::text[], 0, 'signoff', '{"role":"board-treasurer"}'::jsonb, array[]::text[], false),
   ('c-odd-rule', 'Rule the portal doesn''t know', array['student']::text[], 0, 'signoff', '{"person":"@someone"}'::jsonb, array[]::text[], false),
-  ('c-handbook', 'Read and sign the team handbook', array['student', 'parent', 'mentor', 'volunteer']::text[], 0, 'signature', null, array[]::text[], false);
+  ('c-handbook', 'Read and sign the team handbook', array['student', 'parent', 'mentor', 'volunteer']::text[], 0, 'signature', null, array[]::text[], false),
+  ('c-ccsd-forms', 'CCSD volunteer forms', array['ccsd-volunteer']::text[], 0, 'signoff', '{"role":"lead-mentor"}'::jsonb, array[]::text[], false);
 insert into public.skill_parts (item_id, id, name, sort_order, verify_by) values
   ('c-prog-sim', 'a', 'Breakpoints', 0, '{"role":"subteam-lead","tree":"programming"}'::jsonb),
   ('c-prog-sim', 'b', 'The sim', 1, '{"role":"lead-mentor"}'::jsonb);
@@ -87,7 +93,8 @@ insert into auth.users (id, email, email_confirmed_at) values
   ('5f5f5f5f-0000-4000-8000-000000000011', 'casey@example.com', now()),
   ('5f5f5f5f-0000-4000-8000-000000000012', 'cam@example.com', now()),
   ('5f5f5f5f-0000-4000-8000-000000000013', 'val@example.com', now()),
-  ('5f5f5f5f-0000-4000-8000-000000000014', 'bo@example.com', now());
+  ('5f5f5f5f-0000-4000-8000-000000000014', 'bo@example.com', now()),
+  ('5f5f5f5f-0000-4000-8000-000000000015', 'ida@example.com', now());
 insert into public.account_links (auth_user_id, person_id) values
   ('5f5f5f5f-0000-4000-8000-000000000001', '5e5e5e5e-0000-4000-8000-000000000001'),
   ('5f5f5f5f-0000-4000-8000-000000000002', '5e5e5e5e-0000-4000-8000-000000000002'),
@@ -102,7 +109,8 @@ insert into public.account_links (auth_user_id, person_id) values
   ('5f5f5f5f-0000-4000-8000-000000000011', '5e5e5e5e-0000-4000-8000-000000000011'),
   ('5f5f5f5f-0000-4000-8000-000000000012', '5e5e5e5e-0000-4000-8000-000000000012'),
   ('5f5f5f5f-0000-4000-8000-000000000013', '5e5e5e5e-0000-4000-8000-000000000013'),
-  ('5f5f5f5f-0000-4000-8000-000000000014', '5e5e5e5e-0000-4000-8000-000000000014');
+  ('5f5f5f5f-0000-4000-8000-000000000014', '5e5e5e5e-0000-4000-8000-000000000014'),
+  ('5f5f5f5f-0000-4000-8000-000000000015', '5e5e5e5e-0000-4000-8000-000000000015');
 
 -- 1. pat → ana: c-prog-git, passed
 set local role authenticated;
@@ -336,6 +344,19 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"5f5f5f5f-0000-4000-8000-000000000010","role":"authenticated"}';
 select set_config('test.result', (select public.record_signoffs(item_id => 'c-elec-crimp', people => array['5e5e5e5e-0000-4000-8000-000000000004', '5e5e5e5e-0000-4000-8000-000000000005']::uuid[], result => 'passed', part => ''))::text, true);
 select is((current_setting('test.result')::jsonb ->> 'recorded')::int, 2, '36. several people in one call');
+reset role;
+
+-- 37. lou → pat: c-ccsd-forms, passed
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"5f5f5f5f-0000-4000-8000-000000000010","role":"authenticated"}';
+select throws_like('select public.record_signoffs(item_id => ''c-ccsd-forms'', people => array[''5e5e5e5e-0000-4000-8000-000000000008'']::uuid[], result => ''passed'', part => '''')', '%signoff refused (not-for-role)%', '37. a CCSD item is only for people registered as CCSD volunteers');
+reset role;
+
+-- 38. lou → ida: c-ccsd-forms, passed
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"5f5f5f5f-0000-4000-8000-000000000010","role":"authenticated"}';
+select set_config('test.result', (select public.record_signoffs(item_id => 'c-ccsd-forms', people => array['5e5e5e5e-0000-4000-8000-000000000015']::uuid[], result => 'passed', part => ''))::text, true);
+select is((current_setting('test.result')::jsonb ->> 'recorded')::int, 1, '38. a registered CCSD volunteer gets the CCSD item');
 reset role;
 
 select * from finish();

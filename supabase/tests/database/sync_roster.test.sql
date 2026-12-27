@@ -2,7 +2,7 @@
 -- Starts from the invented seed people; everything rolls back at the end.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(20);
+select plan(22);
 
 -- Only the service role may sync.
 set local role authenticated;
@@ -27,8 +27,8 @@ select is(
   public.sync_roster($${
     "people": [
       {"roster_key": "student:avery-quinn", "display_name": "Avery Q.", "status": "active"},
-      {"roster_key": "adult:morgan-quinn", "display_name": "Morgan Quinn", "status": "active"},
-      {"roster_key": "adult:drew-lee", "display_name": "Drew Lee", "status": "active"}
+      {"roster_key": "adult:morgan-quinn", "display_name": "Morgan Quinn", "status": "active", "mentor_ypp_pending": true},
+      {"roster_key": "adult:drew-lee", "display_name": "Drew Lee", "status": "active", "parent_unlinked": true}
     ],
     "memberships": [
       {"roster_key": "student:avery-quinn", "kind": "student"},
@@ -57,6 +57,11 @@ select results_eq(
   $$select display_name from public.people where status = 'active' order by 1$$,
   array['Avery Q.', 'Drew Lee', 'Morgan Quinn'],
   'people sent are active, with updated names'
+);
+select results_eq(
+  $$select roster_key, mentor_ypp_pending, parent_unlinked from public.people where status = 'active' order by 1$$,
+  $$values ('adult:drew-lee', false, true), ('adult:morgan-quinn', true, false), ('student:avery-quinn', false, false)$$,
+  'onboarding flags are kept as sent, false when not sent'
 );
 select results_eq(
   $$select status from public.people where roster_key = 'adult:riley-park'$$,
@@ -117,7 +122,7 @@ insert into public.link_refusals (auth_user_id, person_id, matched_kind, matched
 select set_config('test.payload', $${
   "people": [
     {"roster_key": "student:avery-quinn", "display_name": "Avery Q.", "status": "active"},
-    {"roster_key": "adult:morgan-quinn", "display_name": "Morgan Quinn", "status": "active"},
+    {"roster_key": "adult:morgan-quinn", "display_name": "Morgan Quinn", "status": "active", "mentor_ypp_pending": true},
     {"roster_key": "adult:drew-lee", "display_name": "Drew Lee", "status": "active"}
   ]
 }$$, true);
@@ -169,6 +174,16 @@ select results_eq(
   array[3],
   'after a failed sync, nothing changed'
 );
+
+-- Morgan reads their own flag.
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "bbbbbbbb-0000-4000-8000-000000000003", "role": "authenticated"}';
+select results_eq(
+  $$select mentor_ypp_pending from public.people where roster_key = 'adult:morgan-quinn'$$,
+  array[true],
+  'a person reads their own FIRST YPP flag'
+);
+reset role;
 
 select * from finish();
 rollback;

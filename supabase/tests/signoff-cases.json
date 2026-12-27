@@ -16,10 +16,23 @@
       "memberships": ["student"],
       "roles": ["safety-captain"]
     },
-    "ana": { "name": "Ana Diaz", "memberships": ["student"] },
-    "ben": { "name": "Ben Cole", "memberships": ["student"] },
-    "jordan": { "name": "Jordan Hale", "memberships": ["student"] },
-    "dee": { "name": "Dee Fox", "memberships": ["student"], "active": false },
+    "ana": {
+      "name": "Ana Diaz",
+      "memberships": ["student"]
+    },
+    "ben": {
+      "name": "Ben Cole",
+      "memberships": ["student"]
+    },
+    "jordan": {
+      "name": "Jordan Hale",
+      "memberships": ["student"]
+    },
+    "dee": {
+      "name": "Dee Fox",
+      "memberships": ["student"],
+      "active": false
+    },
     "pat": {
       "name": "Pat Moss",
       "memberships": ["mentor"],
@@ -33,19 +46,39 @@
     "lou": {
       "name": "Lou Marsh",
       "memberships": ["mentor"],
-      "roles": ["lead-mentor"]
+      "roles": ["lead-mentor", "ccsd-volunteer"]
     },
     "casey": {
       "name": "Casey Hale",
-      "memberships": ["mentor", { "parent": "jordan" }],
+      "memberships": [
+        "mentor",
+        {
+          "parent": "jordan"
+        }
+      ],
       "roles": ["subteam-mentor:programming"]
     },
-    "cam": { "name": "Cam Diaz", "memberships": [{ "parent": "ana" }] },
-    "val": { "name": "Val Ng", "memberships": ["volunteer"] },
+    "cam": {
+      "name": "Cam Diaz",
+      "memberships": [
+        {
+          "parent": "ana"
+        }
+      ]
+    },
+    "val": {
+      "name": "Val Ng",
+      "memberships": ["volunteer"]
+    },
     "bo": {
       "name": "Bo Tran",
       "memberships": ["volunteer"],
       "roles": ["board-treasurer"]
+    },
+    "ida": {
+      "name": "Ida Shaw",
+      "memberships": ["mentor"],
+      "roles": ["ccsd-volunteer"]
     }
   },
   "roles": {
@@ -78,6 +111,11 @@
       "role": "board-treasurer",
       "tree": "",
       "category": "board"
+    },
+    "ccsd-volunteer": {
+      "role": "ccsd-volunteer",
+      "tree": "",
+      "category": "condition"
     }
   },
   "items": {
@@ -86,7 +124,9 @@
       "roles": ["student"],
       "method": "signoff",
       "safety": true,
-      "by": { "role": "mentor" }
+      "by": {
+        "role": "mentor"
+      }
     },
     "c-prog-git": {
       "name": "Git basics",
@@ -95,8 +135,14 @@
       "requires": ["c-glasses"],
       "by": {
         "any_of": [
-          { "role": "subteam-lead", "tree": "programming" },
-          { "role": "subteam-mentor", "tree": "programming" }
+          {
+            "role": "subteam-lead",
+            "tree": "programming"
+          },
+          {
+            "role": "subteam-mentor",
+            "tree": "programming"
+          }
         ]
       }
     },
@@ -106,8 +152,13 @@
       "method": "signoff",
       "by": {
         "any_of": [
-          { "role": "subteam-mentor", "tree": "electronics" },
-          { "role": "lead-mentor" }
+          {
+            "role": "subteam-mentor",
+            "tree": "electronics"
+          },
+          {
+            "role": "lead-mentor"
+          }
         ]
       }
     },
@@ -119,9 +170,18 @@
         {
           "id": "a",
           "name": "Breakpoints",
-          "by": { "role": "subteam-lead", "tree": "programming" }
+          "by": {
+            "role": "subteam-lead",
+            "tree": "programming"
+          }
         },
-        { "id": "b", "name": "The sim", "by": { "role": "lead-mentor" } }
+        {
+          "id": "b",
+          "name": "The sim",
+          "by": {
+            "role": "lead-mentor"
+          }
+        }
       ]
     },
     "c-lathe": {
@@ -129,39 +189,63 @@
       "roles": ["student"],
       "method": "signoff",
       "safety": true,
-      "by": { "role": "subteam-mentor", "tree": "manufacturing" }
+      "by": {
+        "role": "subteam-mentor",
+        "tree": "manufacturing"
+      }
     },
     "c-mentor-only": {
       "name": "Mentor orientation",
       "roles": ["mentor"],
       "method": "signoff",
-      "by": { "role": "lead-mentor" }
+      "by": {
+        "role": "lead-mentor"
+      }
     },
     "c-parent-meeting": {
       "name": "Parent meeting",
       "roles": ["parent"],
       "method": "signoff",
-      "by": { "role": "lead-mentor" }
+      "by": {
+        "role": "lead-mentor"
+      }
     },
     "c-dues-receipt": {
       "name": "Dues receipt",
       "roles": ["student"],
       "method": "signoff",
-      "by": { "role": "board-treasurer" }
+      "by": {
+        "role": "board-treasurer"
+      }
     },
     "c-odd-rule": {
       "name": "Rule the portal doesn't know",
       "roles": ["student"],
       "method": "signoff",
-      "by": { "person": "@someone" }
+      "by": {
+        "person": "@someone"
+      }
     },
     "c-handbook": {
       "name": "Read and sign the team handbook",
       "roles": ["student", "parent", "mentor", "volunteer"],
       "method": "signature"
+    },
+    "c-ccsd-forms": {
+      "name": "CCSD volunteer forms",
+      "roles": ["ccsd-volunteer"],
+      "method": "signoff",
+      "by": {
+        "role": "lead-mentor"
+      }
     }
   },
-  "complete": [{ "person": "ben", "item": "c-glasses" }],
+  "complete": [
+    {
+      "person": "ben",
+      "item": "c-glasses"
+    }
+  ],
   "cases": [
     {
       "signer": "pat",
@@ -427,6 +511,20 @@
       "people": ["ana", "ben"],
       "expect": "ok",
       "why": "several people in one call"
+    },
+    {
+      "signer": "lou",
+      "item": "c-ccsd-forms",
+      "people": ["pat"],
+      "expect": "not-for-role",
+      "why": "a CCSD item is only for people registered as CCSD volunteers"
+    },
+    {
+      "signer": "lou",
+      "item": "c-ccsd-forms",
+      "people": ["ida"],
+      "expect": "ok",
+      "why": "a registered CCSD volunteer gets the CCSD item"
     }
   ]
 }

@@ -46,6 +46,8 @@ erDiagram
     text roster_key UK "HMAC of the roster's Person Key"
     text display_name
     text status "active or inactive"
+    bool mentor_ypp_pending "a mentor without FIRST YPP yet"
+    bool parent_unlinked "a parent no student's sign-up names"
   }
   memberships {
     uuid person_id FK

@@ -14,6 +14,26 @@ import Base from "../../layouts/Base.astro";
 
   <section id="signed-in" hidden>
     <p id="greeting"></p>
+    <section id="ypp" class="notice" hidden>
+      <h2>Finish FIRST Youth Protection</h2>
+      <p>
+        You're on the roster as a mentor. Mentor access, like seeing students'
+        progress and signing off skills, starts once your FIRST Youth Protection
+        Program (YPP) is complete. Finish it in your
+        <a href="https://my.firstinspires.org/Dashboard/">FIRST Dashboard</a>;
+        when it shows complete, a lead mentor marks it on the roster and this
+        message goes away.
+      </p>
+    </section>
+    <section id="unlinked-parent" class="notice" hidden>
+      <h2>We couldn't connect you to your student</h2>
+      <p>
+        You signed up as a parent, but no student's sign-up names your email.
+        The parent email on your student's sign-up has to match the one you
+        signed up with. Ask a lead mentor to fix it, and your student's progress
+        will show here.
+      </p>
+    </section>
     <div id="progress"></div>
     <button id="sign-out" type="button">
       Sign out
@@ -26,6 +46,30 @@ import Base from "../../layouts/Base.astro";
 </Base>
 
 <style>
+  .notice,
+  #progress :global(.notice) {
+    display: grid;
+    gap: 0.5rem;
+    margin-block: 1rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--line);
+    border-radius: 0.5rem;
+  }
+  .notice h2 {
+    margin: 0;
+    font-size: 1.1rem;
+  }
+  #progress :global(.notice h3) {
+    margin: 0;
+    font-size: 1rem;
+    letter-spacing: normal;
+    text-transform: none;
+    color: var(--ink);
+  }
+  .notice p,
+  #progress :global(.notice p) {
+    margin: 0;
+  }
   #progress {
     display: grid;
     gap: 2rem;
@@ -115,6 +159,7 @@ import Base from "../../layouts/Base.astro";
     hoursLine,
     linkedSkill,
     memberRoles,
+    notices,
     parseDate,
     skillIdFromHash,
     type ProgressItem,
@@ -126,9 +171,15 @@ import Base from "../../layouts/Base.astro";
   const signedIn = document.getElementById("signed-in")!;
   const greeting = document.getElementById("greeting")!;
   const progress = document.getElementById("progress")!;
+  const yppNotice = document.getElementById("ypp")!;
+  const unlinkedNotice = document.getElementById("unlinked-parent")!;
   const status = document.getElementById("status")!;
 
   function show(section: "out" | "in", message = "") {
+    if (section === "out") {
+      yppNotice.hidden = true;
+      unlinkedNotice.hidden = true;
+    }
     signedOut.hidden = section !== "out";
     signedIn.hidden = section !== "in";
     status.textContent = message;
@@ -212,6 +263,13 @@ import Base from "../../layouts/Base.astro";
     const section = el("section", "", "person");
     section.append(el("h2", heading));
     const p = buildProgress(items, statuses, roles);
+
+    // What's still holding them back: dues, safety (NOTICE_ITEMS).
+    for (const n of notices(items, statuses, roles)) {
+      const box = el("div", "", "notice");
+      box.append(el("h3", n.title), el("p", n.text));
+      section.append(box);
+    }
 
     const hoursText = hours
       ? hoursLine(Number(hours.season_hours), Number(hours.all_time_hours)) +
@@ -359,7 +417,10 @@ import Base from "../../layouts/Base.astro";
 
     const [people, kinds, holders, roles, items, statuses, hours] =
       await Promise.all([
-        supabase.from("people").select("id, display_name").in("id", ids),
+        supabase
+          .from("people")
+          .select("id, display_name, mentor_ypp_pending")
+          .in("id", ids),
         supabase
           .from("memberships")
           .select("person_id, kind")
@@ -368,7 +429,7 @@ import Base from "../../layouts/Base.astro";
           .from("role_holders")
           .select("person_id, role_id")
           .in("person_id", ids),
-        supabase.from("roles").select("id, category"),
+        supabase.from("roles").select("id, category, role"),
         supabase
           .from("skill_items")
           .select(
@@ -393,15 +454,31 @@ import Base from "../../layouts/Base.astro";
     const boardRoles = new Set(
       (roles.data ?? []).filter((r) => r.category === "board").map((r) => r.id),
     );
+    // Conditions (ccsd-volunteer) by role id, to the condition's name.
+    const conditionRoles = new Map(
+      (roles.data ?? [])
+        .filter((r) => r.category === "condition")
+        .map((r) => [r.id, r.role]),
+    );
     const linkedId = linkedFromPage();
     const sections: HTMLElement[] = [];
     for (const id of ids) {
-      const name = people.data?.find((p) => p.id === id)?.display_name ?? "";
+      const person = people.data?.find((p) => p.id === id);
+      const name = person?.display_name ?? "";
+      // A mentor waiting on FIRST YPP has no mentor membership yet, but sees
+      // the mentor onboarding list so they know what's left. Display only:
+      // what they may see and sign off still follows their memberships.
       const personRoles = memberRoles(
-        (kinds.data ?? []).filter((k) => k.person_id === id).map((k) => k.kind),
+        (kinds.data ?? [])
+          .filter((k) => k.person_id === id)
+          .map((k) => k.kind)
+          .concat(person?.mentor_ypp_pending ? ["mentor"] : []),
         (holders.data ?? []).some(
           (h) => h.person_id === id && boardRoles.has(h.role_id),
         ),
+        (holders.data ?? [])
+          .filter((h) => h.person_id === id && conditionRoles.has(h.role_id))
+          .map((h) => conditionRoles.get(h.role_id)!),
       );
       sections.push(
         personSection(
@@ -455,11 +532,15 @@ import Base from "../../layouts/Base.astro";
 
     const { data: person } = await supabase
       .from("people")
-      .select("display_name")
+      .select("display_name, mentor_ypp_pending, parent_unlinked")
       .eq("id", personId)
       .single();
     if (renderId !== renderCount) return;
     greeting.textContent = `Hello, ${person?.display_name ?? "there"}.`;
+    // A mentor whose FIRST Youth Protection isn't marked done yet.
+    yppNotice.hidden = !person?.mentor_ypp_pending;
+    // A parent whose student's sign-up doesn't name their email.
+    unlinkedNotice.hidden = !person?.parent_unlinked;
     show("in", "Loading your progress…");
     try {
       await renderProgress(personId, renderId);
