@@ -24,13 +24,13 @@ insert into public.memberships (person_id, kind, student_id) values
   ('aaaaaaaa-0000-4000-8000-000000000005', 'mentor', null),
   ('aaaaaaaa-0000-4000-8000-000000000006', 'volunteer', null);
 
-insert into public.roles (id, name, category) values
-  ('board-president', 'Board president', 'board'),
-  ('board-treasurer', 'Board treasurer', 'board'),
-  ('board-secretary', 'Board secretary', 'board'),
-  ('board-at-large', 'Board member at large', 'board'),
-  ('committee-food', 'Food committee', 'committee'),
-  ('lead-programming', 'Programming lead', 'lead');
+insert into public.roles (id, name, category, role, tree) values
+  ('board-president', 'Board president', 'board', 'board-president', ''),
+  ('board-treasurer', 'Board treasurer', 'board', 'board-treasurer', ''),
+  ('board-secretary', 'Board secretary', 'board', 'board-secretary', ''),
+  ('board-at-large', 'Board member at large', 'board', 'board-at-large', ''),
+  ('committee-food', 'Food committee', 'committee', 'committee-food', ''),
+  ('lead-programming', 'Programming lead', 'lead', 'subteam-lead', 'programming');
 
 insert into public.role_holders (person_id, role_id) values
   ('aaaaaaaa-0000-4000-8000-000000000006', 'board-treasurer'),

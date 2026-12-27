@@ -21,7 +21,8 @@
     "db:advisors:remote": "node scripts/advisors-remote.mjs",
     "db:counts:remote": "supabase db query --remote --read-only -f supabase/queries/counts.sql",
     "deploy": "wrangler pages deploy dist --project-name raptacon-website",
-    "audit": "npm audit signatures && npm audit --audit-level=high"
+    "audit": "npm audit signatures && npm audit --audit-level=high",
+    "signoff-cases": "node scripts/signoff-cases.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",

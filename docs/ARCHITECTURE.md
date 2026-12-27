@@ -37,6 +37,8 @@ erDiagram
   people ||--o{ skill_status : "has progress"
   skill_items ||--o{ skill_status : "for"
   skill_items ||--o{ skill_parts : "has"
+  people ||--o{ skill_signoffs : "signed off"
+  people ||--o{ skill_signoffs : "signed by"
   people ||--o| person_hours : "has"
 
   people {
@@ -89,6 +91,18 @@ erDiagram
     text verify_method "signoff, auto, self, signature"
     jsonb verify_by "who may sign it off"
     text_array requires "prerequisite item ids"
+    bool safety "any mentor or the safety captain may revoke"
+  }
+  skill_signoffs {
+    uuid id PK
+    timestamptz recorded_at
+    uuid person_id FK
+    text item_id "no FK: outlives the item"
+    text part
+    text action "complete, progress or revoke"
+    uuid verifier_id FK
+    text verifier_name
+    timestamptz copied_at "copied to SkillEvents"
   }
   skill_parts {
     text item_id PK
@@ -122,8 +136,9 @@ erDiagram
 
 - `people`, `memberships`, `roles` and `role_holders` are a read copy of the roster, replaced by each sync. People the sync no longer sends become inactive, not deleted, so their account links survive.
 - `skill_items`, `skill_parts`, `skill_status` and `person_hours` are a read copy of the skill-tree catalog, the roster's SkillStatus and check-in hours, replaced by `sync_skills` each sync. The catalog and its parts, including each one's sign-off rule (`verify_by`, the skill tree's `verify.by`), are readable by anyone signed in; progress and hours follow "who sees whom" below. The catalog's season and version are kept in `private.skill_catalog`, which the API can't reach.
+- `skill_signoffs` is written only by `record_signoffs()` (onboarding ADR 0008): the signer is the signed-in person, and it checks the catalog's rules (who may pass, revoke, or be signed off) before recording everyone or no one. Signed-in users can't call it until the sign-off path has had its security review; a later migration grants it. Rows are never changed or deleted. People read the sign-offs of anyone they can see, and the ones they signed. The onboarding system copies new rows to the roster's SkillEvents with `take_signoffs()` and `confirm_signoffs()` (service role only). `supabase/tests/signoff-cases.json` holds the cases both systems are tested against; `npm run signoff-cases` regenerates their pgTAP test.
 - `sign_in_keys` and `link_refusals` are never readable through the API.
-- `account_links` is the only table the portal itself writes: `link_my_account()` adds a row on a person's first sign-in. Removing one is a lead-mentor action (Supabase dashboard, Table Editor).
+- `account_links` and `skill_signoffs` are the only tables the portal itself writes. `account_links`: `link_my_account()` adds a row on a person's first sign-in. Removing one is a lead-mentor action (Supabase dashboard, Table Editor).
 - An account belongs to its sign-in provider's permanent account ID (`auth.identities.provider_id`). A GitHub username freed and registered by someone else signs in as a different account, which can't link to a person who is already linked.
 
 ## First sign-in
