@@ -1,0 +1,825 @@
+---
+import Base from "../../layouts/Base.astro";
+---
+
+<Base title="Sign off a skill · Raptacon 3200">
+  <h1>Sign off a skill</h1>
+  <p id="status" role="status">
+    Loading…
+  </p>
+
+  <div id="form" hidden>
+    <section class="step" aria-labelledby="skill-h">
+      <h2 id="skill-h">Skill</h2>
+      <div id="chosen"></div>
+      <div id="picker">
+        <label class="visually-hidden" for="skill-search">
+          Find a skill
+        </label>
+        <input
+          id="skill-search"
+          type="search"
+          placeholder="Find a skill you can sign off"
+          autocomplete="off"
+        />
+        <p class="hint">Only skills you're allowed to sign off are listed.</p>
+        <div class="skills" id="skills"></div>
+      </div>
+      <div id="parts-step" hidden>
+        <p class="hint">This skill is signed off one part at a time.</p>
+        <div class="segments" id="parts"></div>
+      </div>
+    </section>
+
+    <section class="step" aria-labelledby="result-h">
+      <h2 id="result-h">Result</h2>
+      <div class="segments" id="results"></div>
+      <p class="hint" id="result-hint"></p>
+    </section>
+
+    <section class="step" aria-labelledby="people-h">
+      <div class="toolbar">
+        <h2 id="people-h">Who</h2>
+        <button class="link" id="select-all" type="button">
+          Select everyone shown
+        </button>
+      </div>
+      <label class="visually-hidden" for="people-search">
+        Find a person
+      </label>
+      <input
+        id="people-search"
+        type="search"
+        placeholder="Find a person"
+        autocomplete="off"
+      />
+      <ul class="people" id="people"></ul>
+      <button class="link" id="show-done" type="button" hidden></button>
+      <details>
+        <summary>Add a time, note or evidence link</summary>
+        <div class="extra">
+          <label for="value">
+            Time or score (timed and scored skills)
+            <input id="value" type="text" maxlength="40" inputmode="decimal" />
+          </label>
+          <label for="note">
+            Note<textarea id="note" maxlength="500"></textarea>
+          </label>
+          <label for="evidence">
+            Evidence link
+            <input
+              id="evidence"
+              type="url"
+              maxlength="500"
+              placeholder="https://"
+            />
+          </label>
+        </div>
+      </details>
+    </section>
+  </div>
+
+  <section id="done" hidden></section>
+
+  <div class="bar" id="bar" hidden>
+    <div class="inner">
+      <span class="summary" id="summary"></span>
+      <button class="primary" id="submit" type="button" disabled>
+        Sign off
+      </button>
+    </div>
+  </div>
+</Base>
+
+<style>
+  h1 {
+    margin: 0.5rem 0 0;
+    font-size: 1.7rem;
+    text-wrap: balance;
+  }
+  #form,
+  #done {
+    display: grid;
+    gap: 1.25rem;
+    max-width: 38rem;
+    margin-block: 1rem 7rem;
+  }
+  #form[hidden],
+  #done[hidden] {
+    display: none;
+  }
+  .step {
+    display: grid;
+    gap: 0.65rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--line);
+  }
+  h2 {
+    margin: 0;
+    font-size: 0.8rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  input[type="search"],
+  input[type="text"],
+  input[type="url"],
+  textarea {
+    width: 100%;
+    box-sizing: border-box;
+    font: inherit;
+    color: var(--ink);
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 0.5rem;
+    padding: 0.6rem 0.75rem;
+  }
+  textarea {
+    min-height: 4.5rem;
+    resize: vertical;
+  }
+  :focus-visible {
+    outline: 3px solid var(--green);
+    outline-offset: 2px;
+  }
+  button {
+    font: inherit;
+    cursor: pointer;
+  }
+  .hint {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  .link {
+    background: none;
+    border: 0;
+    color: var(--green-ink);
+    text-decoration: underline;
+    padding: 0.25rem 0;
+    justify-self: start;
+  }
+  :global(.chosen) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    border: 1px solid var(--line);
+    border-radius: 0.5rem;
+    padding: 0.75rem 0.9rem;
+  }
+  :global(.chosen strong) {
+    font-size: 1.1rem;
+  }
+  :global(.chosen .tree) {
+    display: block;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  :global(.tag) {
+    display: inline-block;
+    margin-left: 0.35rem;
+    padding: 0.1rem 0.4rem;
+    border: 1px solid var(--line);
+    border-radius: 0.25rem;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    vertical-align: 0.1rem;
+  }
+  .skills {
+    display: grid;
+    gap: 0.9rem;
+    max-height: 22rem;
+    overflow-y: auto;
+  }
+  :global(.skills h3) {
+    margin: 0 0 0.3rem;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  :global(.skills ul),
+  .people {
+    display: grid;
+    gap: 0.35rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  :global(.skill) {
+    width: 100%;
+    text-align: left;
+    color: var(--ink);
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 0.5rem;
+    padding: 0.55rem 0.75rem;
+  }
+  .segments {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  :global(.segments button) {
+    flex: 1 1 auto;
+    min-height: 2.6rem;
+    color: var(--ink);
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 0.5rem;
+    padding: 0.4rem 0.8rem;
+  }
+  :global(.segments button[aria-pressed="true"]) {
+    background: var(--green-ink);
+    border-color: var(--green-ink);
+    color: var(--paper);
+    font-weight: 600;
+  }
+  :global(.segments button:disabled) {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    justify-content: space-between;
+  }
+  :global(.person label) {
+    display: grid;
+    grid-template-columns: 1.6rem 1fr auto;
+    gap: 0.6rem;
+    align-items: center;
+    min-height: 2.75rem;
+    border: 1px solid var(--line);
+    border-radius: 0.5rem;
+    padding: 0.55rem 0.75rem;
+    cursor: pointer;
+  }
+  :global(.person input) {
+    width: 1.25rem;
+    height: 1.25rem;
+    accent-color: var(--green-ink);
+  }
+  :global(.person .name) {
+    font-weight: 600;
+  }
+  :global(.person .sub) {
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 400;
+    color: var(--muted);
+  }
+  :global(.person.off label) {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+  :global(.person.picked label) {
+    border-color: var(--green-ink);
+  }
+  :global(.state) {
+    font-size: 0.75rem;
+    white-space: nowrap;
+    color: var(--muted);
+  }
+  :global(.state.complete) {
+    color: var(--green-ink);
+    font-weight: 700;
+  }
+  details summary {
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+  .extra {
+    display: grid;
+    gap: 0.6rem;
+    margin-top: 0.6rem;
+  }
+  .extra label {
+    display: grid;
+    gap: 0.25rem;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  .bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: var(--paper);
+    border-top: 1px solid var(--line);
+    padding-top: 0.75rem;
+    padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .bar[hidden] {
+    display: none;
+  }
+  .bar .inner {
+    max-width: 38rem;
+    margin: 0 auto;
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .summary {
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  :global(.primary) {
+    min-height: 2.9rem;
+    padding: 0.75rem 1.1rem;
+    border: 0;
+    border-radius: 0.5rem;
+    background: var(--green);
+    color: #131611;
+    font-weight: 700;
+  }
+  :global(.primary:disabled) {
+    background: var(--line);
+    color: var(--muted);
+    cursor: not-allowed;
+  }
+  :global(.secondary) {
+    padding: 0.6rem 0.9rem;
+    border: 1px solid var(--line);
+    border-radius: 0.5rem;
+    background: var(--paper);
+    color: var(--ink);
+  }
+  :global(.done-box) {
+    display: grid;
+    gap: 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 0.5rem;
+    padding: 1rem 1.1rem;
+  }
+  :global(.done-box h2) {
+    font-size: 1.2rem;
+    letter-spacing: normal;
+    text-transform: none;
+    color: var(--ink);
+  }
+  :global(.done-box ul) {
+    margin: 0;
+    padding-left: 1.1rem;
+  }
+  :global(.done-box .actions) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+</style>
+
+<script>
+  import { supabase } from "../../lib/supabase";
+  import {
+    allowedResults,
+    blockedReason,
+    doneHeading,
+    prerequisiteWarning,
+    refusalText,
+    skillIdFromHash,
+    submitLabel,
+    visiblePeople,
+    type Result,
+    type SignoffPerson,
+    type SignoffSkill,
+  } from "../../lib/signoff";
+
+  const $ = (id: string) => document.getElementById(id)!;
+  const status = $("status");
+  const RESULT_LABELS: Record<Result, string> = {
+    passed: "Passed",
+    not_yet: "Not yet",
+    revoke: "Revoke",
+  };
+
+  let skills: SignoffSkill[] = [];
+  let people: SignoffPerson[] = [];
+  const state = {
+    skillId: "",
+    part: "",
+    result: "passed" as Result,
+    picked: new Set<string>(),
+    showDone: false,
+  };
+
+  // Elements built with text only (textContent), never HTML strings.
+  function el(
+    tag: string,
+    attrs: Record<string, string | boolean | ((e: Event) => void)> = {},
+    ...kids: (Node | string | null)[]
+  ): HTMLElement {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (typeof v === "function") n.addEventListener(k.slice(2), v);
+      else if (k === "class") n.className = String(v);
+      else if (v === true) n.setAttribute(k, "");
+      else if (v !== false) n.setAttribute(k, v);
+    }
+    for (const k of kids) if (k !== null) n.append(k);
+    return n;
+  }
+
+  const skill = () => skills.find((s) => s.id === state.skillId);
+
+  function results(): Result[] {
+    const s = skill();
+    return s ? allowedResults(s, state.part) : [];
+  }
+
+  async function chooseSkill(id: string) {
+    state.skillId = id;
+    state.part = "";
+    state.picked.clear();
+    state.showDone = false;
+    const s = skill();
+    if (!s) return;
+    state.result = s.can_pass && !s.parts.length ? "passed" : "revoke";
+    ($("skill-search") as HTMLInputElement).value = "";
+    $("picker").hidden = true;
+    history.replaceState(null, "", `#${id}`);
+    people = [];
+    render();
+    const { data, error } = await supabase.rpc("signoff_people", {
+      item_id: id,
+    });
+    if (state.skillId !== id) return;
+    if (error) {
+      status.textContent = refusalText(error.message);
+      return;
+    }
+    people = (data ?? []) as SignoffPerson[];
+    render();
+  }
+
+  function renderSkill() {
+    const s = skill();
+    $("chosen").replaceChildren(
+      s
+        ? el(
+            "div",
+            { class: "chosen" },
+            el(
+              "div",
+              {},
+              el("strong", {}, s.name),
+              s.safety ? el("span", { class: "tag" }, "Safety") : null,
+              el("span", { class: "tree" }, s.tree_name),
+            ),
+            el(
+              "button",
+              {
+                class: "link",
+                type: "button",
+                onclick: () => {
+                  $("picker").hidden = false;
+                  $("skill-search").focus();
+                },
+              },
+              "Change",
+            ),
+          )
+        : el("p", { class: "hint" }, "Choose a skill to sign off."),
+    );
+    if (!s) $("picker").hidden = false;
+
+    const q = ($("skill-search") as HTMLInputElement).value
+      .trim()
+      .toLowerCase();
+    const trees = [...new Set(skills.map((x) => x.tree_name))];
+    $("skills").replaceChildren(
+      ...trees.flatMap((t) => {
+        const items = skills.filter(
+          (x) => x.tree_name === t && x.name.toLowerCase().includes(q),
+        );
+        if (!items.length) return [];
+        return [
+          el(
+            "div",
+            {},
+            el("h3", {}, t || "Other"),
+            el(
+              "ul",
+              {},
+              ...items.map((x) =>
+                el(
+                  "li",
+                  {},
+                  el(
+                    "button",
+                    {
+                      class: "skill",
+                      type: "button",
+                      onclick: () => chooseSkill(x.id),
+                    },
+                    x.name + (x.can_pass ? "" : " (revoke only)"),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ];
+      }),
+    );
+
+    $("parts-step").hidden = !s?.parts.length;
+    $("parts").replaceChildren(
+      ...(s?.parts ?? []).map((p) =>
+        el(
+          "button",
+          {
+            type: "button",
+            "aria-pressed": String(state.part === p.id),
+            disabled: !p.can_pass && !s!.can_revoke,
+            onclick: () => {
+              state.part = p.id;
+              const allowed = results();
+              if (!allowed.includes(state.result)) state.result = allowed[0];
+              state.picked.clear();
+              render();
+            },
+          },
+          p.can_pass ? p.name : `${p.name} (revoke only)`,
+        ),
+      ),
+    );
+  }
+
+  function renderResults() {
+    const allowed = results();
+    $("results").replaceChildren(
+      ...(["passed", "not_yet", "revoke"] as Result[]).map((r) =>
+        el(
+          "button",
+          {
+            type: "button",
+            "aria-pressed": String(state.result === r),
+            disabled: !allowed.includes(r),
+            onclick: () => {
+              state.result = r;
+              state.picked.clear();
+              state.showDone = false;
+              render();
+            },
+          },
+          RESULT_LABELS[r],
+        ),
+      ),
+    );
+    const s = skill();
+    $("result-hint").textContent =
+      state.result === "revoke"
+        ? s && !s.can_pass && s.safety
+          ? "You can't pass this one, but you can revoke a safety skill on the spot."
+          : "Takes the skill back: something isn't safe, or it was signed off by mistake."
+        : state.result === "not_yet"
+          ? "Records that they tried. It shows as in progress."
+          : "";
+  }
+
+  function renderPeople() {
+    const q = ($("people-search") as HTMLInputElement).value;
+    const { shown, doneCount } = visiblePeople(
+      people,
+      state.result,
+      state.showDone,
+      q,
+    );
+    $("people").replaceChildren(
+      ...shown.map((p) => {
+        const why = blockedReason(p);
+        const warn = prerequisiteWarning(p, state.result);
+        const picked = state.picked.has(p.id);
+        const input = el("input", {
+          type: "checkbox",
+          id: `p-${p.id}`,
+          checked: picked,
+          disabled: Boolean(why),
+          onchange: (e) => {
+            if ((e.target as HTMLInputElement).checked) state.picked.add(p.id);
+            else state.picked.delete(p.id);
+            render();
+          },
+        });
+        const stateText =
+          p.status === "complete"
+            ? "✓ Done"
+            : p.parts_total
+              ? `${p.parts_done} of ${p.parts_total}`
+              : p.status === "in_progress"
+                ? "In progress"
+                : "Not yet";
+        return el(
+          "li",
+          { class: `person${why ? " off" : ""}${picked ? " picked" : ""}` },
+          el(
+            "label",
+            { for: `p-${p.id}` },
+            input,
+            el(
+              "span",
+              { class: "name" },
+              p.name,
+              why || warn ? el("span", { class: "sub" }, why || warn) : null,
+            ),
+            el("span", { class: `state ${p.status}` }, stateText),
+          ),
+        );
+      }),
+    );
+    if (skill() && !shown.length) {
+      $("people").append(
+        el(
+          "li",
+          { class: "hint" },
+          !people.length
+            ? "Loading…"
+            : state.result === "revoke"
+              ? "Nobody shown has this skill."
+              : "Everyone shown already has this skill.",
+        ),
+      );
+    }
+    ($("select-all") as HTMLButtonElement).onclick = () => {
+      shown.forEach((p) => {
+        if (!blockedReason(p)) state.picked.add(p.id);
+      });
+      render();
+    };
+    const toggle = $("show-done") as HTMLButtonElement;
+    toggle.hidden = state.result === "revoke" || !doneCount;
+    toggle.textContent = state.showDone
+      ? "Hide people who already have it"
+      : `Show the ${doneCount} who already ${doneCount === 1 ? "has" : "have"} it`;
+    toggle.onclick = () => {
+      state.showDone = !state.showDone;
+      render();
+    };
+  }
+
+  function renderBar() {
+    const s = skill();
+    const n = state.picked.size;
+    const needsPart = Boolean(s?.parts.length) && !state.part;
+    const btn = $("submit") as HTMLButtonElement;
+    btn.disabled = !s || !n || needsPart || !results().includes(state.result);
+    btn.textContent = submitLabel(state.result, n);
+    const warned = people.filter(
+      (p) => state.picked.has(p.id) && prerequisiteWarning(p, state.result),
+    ).length;
+    $("summary").textContent = !s
+      ? "Choose a skill"
+      : needsPart
+        ? "Choose a part"
+        : !n
+          ? "Tick who to sign off"
+          : warned
+            ? `${warned} missing a prerequisite (noted, not blocked)`
+            : s.name;
+  }
+
+  function render() {
+    renderSkill();
+    renderResults();
+    renderPeople();
+    renderBar();
+  }
+
+  $("skill-search").addEventListener("input", renderSkill);
+  $("people-search").addEventListener("input", renderPeople);
+
+  $("submit").addEventListener("click", async () => {
+    const s = skill();
+    if (!s) return;
+    const btn = $("submit") as HTMLButtonElement;
+    btn.disabled = true;
+    status.textContent = "Recording…";
+    const ids = [...state.picked];
+    const { error } = await supabase.rpc("record_signoffs", {
+      item_id: s.id,
+      people: ids,
+      result: state.result,
+      part: state.part,
+      value: ($("value") as HTMLInputElement).value,
+      note: ($("note") as HTMLTextAreaElement).value,
+      evidence_url: ($("evidence") as HTMLInputElement).value,
+    });
+    if (error) {
+      status.textContent = refusalText(error.message);
+      renderBar();
+      return;
+    }
+    status.textContent = "";
+    const names = ids.map((id) => people.find((p) => p.id === id)?.name ?? "");
+    const part = s.parts.find((p) => p.id === state.part);
+    const what = s.name + (part ? ` (${part.name})` : "");
+    $("done").replaceChildren(
+      el(
+        "div",
+        { class: "done-box" },
+        el("h2", {}, doneHeading(state.result, what)),
+        el("ul", {}, ...names.map((n) => el("li", {}, n))),
+        el(
+          "p",
+          { class: "hint" },
+          "It's recorded. My progress and the roster update within 15 minutes, and completions are announced in #skill-tree.",
+        ),
+        el(
+          "div",
+          { class: "actions" },
+          el(
+            "button",
+            {
+              class: "primary",
+              type: "button",
+              onclick: () => again(s.id),
+            },
+            "Same skill, more people",
+          ),
+          el(
+            "button",
+            { class: "secondary", type: "button", onclick: () => again("") },
+            "Another skill",
+          ),
+        ),
+      ),
+    );
+    showForm(false);
+  });
+
+  async function again(id: string) {
+    for (const f of ["value", "note", "evidence"])
+      ($(f) as HTMLInputElement).value = "";
+    showForm(true);
+    if (id) await chooseSkill(id);
+    else {
+      state.skillId = "";
+      people = [];
+      history.replaceState(null, "", location.pathname);
+      render();
+    }
+  }
+
+  function showForm(form: boolean) {
+    $("form").hidden = !form;
+    $("bar").hidden = !form;
+    $("done").hidden = form;
+    window.scrollTo(0, 0);
+  }
+
+  async function start() {
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) {
+      status.replaceChildren(
+        "Sign in on the ",
+        el("a", { href: "/members/" }, "members page"),
+        " first.",
+      );
+      return;
+    }
+    const { error: linkError } = await supabase.rpc("link_my_account");
+    if (linkError) {
+      status.textContent = `Couldn't check your account: ${linkError.message}`;
+      return;
+    }
+    const { data: mine, error } = await supabase.rpc("my_signoff_skills");
+    if (error) {
+      status.textContent = `Couldn't load your skills: ${error.message}`;
+      return;
+    }
+    if (!mine?.enabled) {
+      status.textContent = "Signing off skills here isn't turned on yet.";
+      return;
+    }
+    skills = (mine.skills ?? []) as SignoffSkill[];
+    if (!skills.length) {
+      status.textContent =
+        "There are no skills you can sign off. Subteam leads, mentors and the safety captain can.";
+      return;
+    }
+    status.textContent = "";
+    showForm(true);
+    const linked = skillIdFromHash(location.hash);
+    if (linked && skills.some((s) => s.id === linked))
+      await chooseSkill(linked);
+    else render();
+  }
+
+  start();
+</script>
