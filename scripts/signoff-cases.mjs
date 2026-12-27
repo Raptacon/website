@@ -42,13 +42,6 @@ export function buildSql(data) {
   out("begin;");
   out("create extension if not exists pgtap with schema extensions;");
   out(`select plan(${checks});`);
-  out(
-    "-- Signed-in users can't call record_signoffs until it's released (ADR 0008);",
-  );
-  out("-- the test grants it here, and the rollback takes it back.");
-  out(
-    "grant execute on function public.record_signoffs(text, uuid[], text, text, text, text, text) to authenticated;",
-  );
   out();
 
   out(
