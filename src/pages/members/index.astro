@@ -39,6 +39,14 @@ import Base from "../../layouts/Base.astro";
         will show here.
       </p>
     </section>
+    <section id="ready" class="card" hidden>
+      <h2>Ready for you to sign off</h2>
+      <p class="lede">
+        People who've finished the prerequisites for skills you sign off. Tap
+        one to sign them off.
+      </p>
+      <div class="ready" id="ready-list"></div>
+    </section>
     <div id="progress"></div>
     <button id="sign-out" type="button">
       Sign out
@@ -51,6 +59,86 @@ import Base from "../../layouts/Base.astro";
 </Base>
 
 <style>
+  .card,
+  #progress :global(.card) {
+    display: grid;
+    gap: 0.6rem;
+    margin-block: 1rem;
+    padding: 1rem 1.1rem;
+    border: 1px solid var(--line);
+    border-radius: 0.6rem;
+  }
+  .card[hidden] {
+    display: none;
+  }
+  .card h2,
+  #progress :global(.card h2) {
+    margin: 0;
+    font-size: 1.15rem;
+  }
+  .lede,
+  #progress :global(.lede) {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  #progress :global(ol.next) {
+    display: grid;
+    gap: 0.6rem;
+    margin: 0;
+    padding-left: 1.4rem;
+  }
+  #progress :global(ol.next li) {
+    display: list-item;
+  }
+  #progress :global(.what),
+  .ready :global(.what) {
+    font-weight: 600;
+  }
+  #progress :global(.why) {
+    display: block;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  .ready {
+    display: grid;
+    gap: 0.5rem;
+  }
+  .ready :global(a) {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.2rem 0.6rem;
+    align-items: center;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 0.5rem;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .ready :global(.count) {
+    font-weight: 700;
+    color: var(--green-ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .ready :global(.names) {
+    grid-column: 1 / -1;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  #progress :global(li[hidden]) {
+    display: none;
+  }
+  #progress :global(.show-done) {
+    justify-self: start;
+    padding: 0.25rem 0;
+    border: 0;
+    background: none;
+    color: var(--green-ink);
+    font: inherit;
+    font-size: 0.9rem;
+    text-decoration: underline;
+    cursor: pointer;
+  }
   #progress :global(.report) {
     margin-left: auto;
     padding: 0.2rem 0.6rem;
@@ -184,6 +272,7 @@ import Base from "../../layouts/Base.astro";
     hoursLine,
     linkedSkill,
     memberRoles,
+    nextUp,
     notices,
     withPendingReports,
     type PendingReport,
@@ -200,6 +289,8 @@ import Base from "../../layouts/Base.astro";
   const progress = document.getElementById("progress")!;
   const yppNotice = document.getElementById("ypp")!;
   const signoffLink = document.getElementById("signoff-link")!;
+  const readyCard = document.getElementById("ready")!;
+  const readyList = document.getElementById("ready-list")!;
 
   // The skill tree's sign-off links (#signoff-<skill id>) open the sign-off
   // page.
@@ -211,6 +302,7 @@ import Base from "../../layouts/Base.astro";
 
   function show(section: "out" | "in", message = "") {
     if (section === "out") {
+      readyCard.hidden = true;
       yppNotice.hidden = true;
       signoffLink.hidden = true;
       unlinkedNotice.hidden = true;
@@ -312,6 +404,41 @@ import Base from "../../layouts/Base.astro";
     return b;
   }
 
+  // A list of items with the done ones hidden behind "Show the N done",
+  // unless a skill link names one of them.
+  function itemList(
+    items: ProgressItem[],
+    own: boolean,
+    linkedId: string | null,
+  ): HTMLElement[] {
+    const ul = el("ul");
+    const done = items.filter((i) => i.status === "complete");
+    const open = done.some((i) => i.id === linkedId);
+    for (const i of items) {
+      const row = itemRow(i, own, own);
+      if (i.status === "complete" && !open) row.hidden = true;
+      ul.append(row);
+    }
+    if (!done.length) return [ul];
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "show-done";
+    let shown = open;
+    const label = () =>
+      (toggle.textContent = shown
+        ? "Hide the done ones"
+        : `Show the ${done.length} done`);
+    label();
+    toggle.addEventListener("click", () => {
+      shown = !shown;
+      ul.querySelectorAll("li.complete").forEach((li) => {
+        (li as HTMLElement).hidden = !shown;
+      });
+      label();
+    });
+    return [ul, toggle];
+  }
+
   function personSection(
     heading: string,
     roles: string[],
@@ -329,6 +456,32 @@ import Base from "../../layouts/Base.astro";
     linkedId: string | null,
   ): HTMLElement {
     const section = el("section", "", "person");
+    // Your own page opens with where to go next.
+    if (own) {
+      const steps = nextUp(items, statuses, roles);
+      if (steps.length) {
+        const card = el("div", "", "card");
+        card.append(
+          el("h2", "Next up"),
+          el(
+            "p",
+            "The three things that move you forward the most right now:",
+            "lede",
+          ),
+        );
+        const ol = el("ol", "", "next");
+        for (const step of steps) {
+          const li = el("li");
+          li.append(
+            el("span", step.name, "what"),
+            el("span", step.why, step.hold ? "why hold" : "why"),
+          );
+          ol.append(li);
+        }
+        card.append(ol);
+        section.append(card);
+      }
+    }
     section.append(el("h2", heading));
     const p = buildProgress(items, statuses, roles);
 
@@ -352,9 +505,7 @@ import Base from "../../layouts/Base.astro";
       section.append(
         el("h3", `Onboarding · ${done} of ${p.onboarding.length}`),
       );
-      const ul = el("ul");
-      p.onboarding.forEach((i) => ul.append(itemRow(i, own, own)));
-      section.append(ul);
+      section.append(...itemList(p.onboarding, own, linkedId));
     }
 
     if (p.baseline) {
@@ -389,9 +540,8 @@ import Base from "../../layouts/Base.astro";
       const counts = [`${t.done} done`];
       if (t.inProgress) counts.push(`${t.inProgress} in progress`);
       details.append(el("summary", `${t.name} · ${counts.join(", ")}`));
-      const ul = el("ul");
-      t.items.forEach((i) => ul.append(itemRow(i, own, own)));
-      details.append(ul);
+      details.append(...itemList(t.items, own, linkedId));
+      if (t.items.some((i) => i.id === linkedId)) details.open = true;
       section.append(details);
     });
 
@@ -501,7 +651,7 @@ import Base from "../../layouts/Base.astro";
         supabase
           .from("skill_items")
           .select(
-            "id, name, tree_id, tree_name, sort_order, baseline, roles, required, side_quest, verify_method",
+            "id, name, tree_id, tree_name, sort_order, baseline, roles, required, side_quest, verify_method, requires",
           ),
         supabase
           .from("skill_status")
@@ -630,9 +780,37 @@ import Base from "../../layouts/Base.astro";
     // A parent whose student's sign-up doesn't name their email.
     unlinkedNotice.hidden = !person?.parent_unlinked;
     // Anyone who can sign off a skill, once signing off here is turned on.
-    supabase.rpc("my_signoff_skills").then(({ data }) => {
+    supabase.rpc("my_signoff_skills").then(async ({ data }) => {
       if (renderId !== renderCount) return;
-      signoffLink.hidden = !(data?.enabled && data.skills?.length);
+      const canSignOff = Boolean(data?.enabled && data.skills?.length);
+      signoffLink.hidden = !canSignOff;
+      if (!canSignOff) return;
+      // Skills with people ready for them, most ready first.
+      const { data: ready } = await supabase.rpc("signoff_ready");
+      if (renderId !== renderCount) return;
+      const groups = (ready ?? []) as {
+        id: string;
+        name: string;
+        tree_name: string;
+        people: { id: string; name: string }[];
+      }[];
+      readyList.replaceChildren(
+        ...groups.map((g) => {
+          const a = document.createElement("a");
+          a.href = `/members/signoff/?ready=1#${encodeURIComponent(g.id)}`;
+          a.append(
+            el("span", g.name, "what"),
+            el("span", `${g.people.length} ready`, "count"),
+            el(
+              "span",
+              `${g.tree_name} · ${g.people.map((p) => p.name).join(", ")}`,
+              "names",
+            ),
+          );
+          return a;
+        }),
+      );
+      readyCard.hidden = !groups.length;
     });
     show("in", "Loading your progress…");
     try {

@@ -474,6 +474,15 @@ import Base from "../../layouts/Base.astro";
       return;
     }
     people = (data ?? []) as SignoffPerson[];
+    // From "Ready for you to sign off": tick the people who are ready, once.
+    const params = new URLSearchParams(location.search);
+    if (params.get("ready") === "1") {
+      for (const p of people) {
+        if (p.status !== "complete" && !p.missing.length && !p.own_child)
+          state.picked.add(p.id);
+      }
+      history.replaceState(null, "", `${location.pathname}#${id}`);
+    }
     render();
   }
 
