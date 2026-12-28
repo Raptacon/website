@@ -1,0 +1,77 @@
+-- "Ready for you to sign off" (signoff_ready). Starts from the invented seed
+-- people (Riley: mentor; Avery, Jordan: students; Casey: mentor and Jordan's
+-- parent); results are limited to them and this test's items, since a local
+-- seed.local.sql can add people. Everything rolls back at the end.
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(6);
+
+insert into auth.users (id, email, email_confirmed_at) values
+  ('bbbbbbbb-0000-4000-8000-000000000001', 'avery@school.test', now()),
+  ('bbbbbbbb-0000-4000-8000-000000000004', 'casey@example.com', now()),
+  ('bbbbbbbb-0000-4000-8000-000000000005', 'riley@example.com', now());
+insert into public.account_links (auth_user_id, person_id) values
+  ('bbbbbbbb-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000001'),
+  ('bbbbbbbb-0000-4000-8000-000000000004', 'aaaaaaaa-0000-4000-8000-000000000004'),
+  ('bbbbbbbb-0000-4000-8000-000000000005', 'aaaaaaaa-0000-4000-8000-000000000005');
+insert into public.skill_items (id, name, tree_name, roles, verify_method, verify_by, requires, sort_order) values
+  ('t-pre', 'Prerequisite', 'Test', array['student'], 'signoff', '{"role": "mentor"}', '{}', 900),
+  ('t-after', 'After the prerequisite', 'Test', array['student'], 'signoff', '{"role": "mentor"}', array['t-pre'], 901),
+  ('t-lead', 'Lead mentor only', 'Test', array['student'], 'signoff', '{"role": "lead-mentor"}', '{}', 902);
+insert into public.skill_status (person_id, item_id, status) values
+  ('aaaaaaaa-0000-4000-8000-000000000001', 't-pre', 'complete');
+create temporary view ready_here as
+  select g ->> 'id' as id, p ->> 'name' as name
+  from jsonb_array_elements(public.signoff_ready()) g, jsonb_array_elements(g -> 'people') p
+  where g ->> 'id' like 't-%' and p ->> 'id' like 'aaaaaaaa-%';
+grant select on ready_here to authenticated;
+
+set local role anon;
+select throws_ok('select public.signoff_ready()', '42501', null, 'signed out: nothing');
+reset role;
+
+-- Riley, a mentor.
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "bbbbbbbb-0000-4000-8000-000000000005", "role": "authenticated"}';
+select results_eq(
+  $$select id, name from ready_here order by 1, 2$$,
+  $$values ('t-after', 'Avery Quinn'), ('t-pre', 'Jordan Blake')$$,
+  'mentor: people with the prerequisites done and the skill not yet; nothing they can''t sign off'
+);
+select is(
+  (select g ->> 'tree_name' from jsonb_array_elements(public.signoff_ready()) g where g ->> 'id' = 't-after'),
+  'Test',
+  'each skill names its tree'
+);
+reset role;
+
+-- Casey, a mentor and Jordan's parent: never their own child.
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "bbbbbbbb-0000-4000-8000-000000000004", "role": "authenticated"}';
+select results_eq(
+  $$select id, name from ready_here order by 1, 2$$,
+  $$values ('t-after', 'Avery Quinn')$$,
+  'parent and mentor: their own child is left out'
+);
+reset role;
+
+-- Avery, a student without a role: nothing, and never themselves.
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "bbbbbbbb-0000-4000-8000-000000000001", "role": "authenticated"}';
+select is_empty('select 1 from ready_here', 'student: nothing to sign off');
+reset role;
+
+-- Done people drop off.
+insert into public.skill_status (person_id, item_id, status) values
+  ('aaaaaaaa-0000-4000-8000-000000000002', 't-pre', 'complete');
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "bbbbbbbb-0000-4000-8000-000000000005", "role": "authenticated"}';
+select results_eq(
+  $$select id, name from ready_here where id = 't-pre'$$,
+  $$select null::text, null::text where false$$,
+  'someone who has the skill is no longer listed'
+);
+reset role;
+
+select * from finish();
+rollback;

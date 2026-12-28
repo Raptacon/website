@@ -15,6 +15,8 @@ export interface SkillItem {
   side_quest: boolean;
   // "self": the person reports it themselves ("I've done this").
   verify_method?: string;
+  // Prerequisite item ids.
+  requires?: string[];
 }
 
 export interface SkillStatus {
@@ -280,4 +282,101 @@ export function withPendingReports(
     });
   }
   return out;
+}
+
+export interface NextStep {
+  id: string;
+  name: string;
+  why: string;
+  // Something holding them back (unfinished required onboarding).
+  hold: boolean;
+}
+
+// "Next up": at most three suggestions, most useful first: the first
+// unfinished required onboarding item, the next Baseline item, then skills in
+// trees they've started that are in progress or newly open (every
+// prerequisite done), furthest-along trees first. Empty slots fill from the
+// other groups.
+export function nextUp(
+  items: SkillItem[],
+  statuses: SkillStatus[],
+  roles: string[],
+): NextStep[] {
+  const p = buildProgress(items, statuses, roles);
+  const done = new Set(
+    statuses.filter((s) => s.status === "complete").map((s) => s.item_id),
+  );
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const onbDone = p.onboarding.filter((i) => i.status === "complete").length;
+
+  const onboarding: NextStep[] = p.onboarding
+    .filter((i) => i.status !== "complete")
+    .map((i) => ({
+      id: i.id,
+      name: i.name,
+      why: `Onboarding · ${onbDone} of ${p.onboarding.length} done`,
+      hold: true,
+    }));
+  const baseline: NextStep[] = p.baseline
+    ? p.baseline.next.map((i) => ({
+        id: i.id,
+        name: i.name,
+        why: `Next in Baseline · ${p.baseline!.done} of ${p.baseline!.total} done`,
+        hold: false,
+      }))
+    : [];
+
+  const started = new Map(p.trees.map((t) => [t.id, t]));
+  const status = new Map(statuses.map((s) => [s.item_id, s]));
+  const open = [...items]
+    .filter(
+      (i) =>
+        started.has(i.tree_id) &&
+        !i.baseline &&
+        !done.has(i.id) &&
+        i.verify_method !== "auto" &&
+        appliesTo(i, roles) &&
+        (i.requires ?? []).every((r) => done.has(r)),
+    )
+    .sort(
+      (a, b) =>
+        Number(status.has(b.id)) - Number(status.has(a.id)) ||
+        started.get(b.tree_id)!.done - started.get(a.tree_id)!.done ||
+        a.sort_order - b.sort_order,
+    )
+    .map((i): NextStep => {
+      const t = started.get(i.tree_id)!;
+      const s = status.get(i.id);
+      const reqs = i.requires ?? [];
+      const last = reqs.length ? byId.get(reqs[reqs.length - 1]) : undefined;
+      const where = `${t.name}, ${t.done} done`;
+      return {
+        id: i.id,
+        name: i.name,
+        why: s
+          ? s.parts_total
+            ? `In progress: ${s.parts_done} of ${s.parts_total} parts · ${where}`
+            : `In progress · ${where}`
+          : last
+            ? `Open now: you finished ${last.name} · ${where}`
+            : `Next in ${where}`,
+        hold: false,
+      };
+    });
+
+  const picked: NextStep[] = [];
+  const take = (list: NextStep[], n: number) => {
+    for (const step of list) {
+      if (picked.length >= 3 || n <= 0) return;
+      if (picked.some((x) => x.id === step.id)) continue;
+      picked.push(step);
+      n--;
+    }
+  };
+  take(onboarding, 1);
+  take(baseline, 1);
+  take(open, 3);
+  take(onboarding, 3);
+  take(baseline, 3);
+  return picked;
 }

@@ -5,6 +5,7 @@ import {
   hoursLine,
   linkedSkill,
   memberRoles,
+  nextUp,
   notices,
   parseDate,
   skillIdFromHash,
@@ -255,4 +256,73 @@ test("an item marked self can be reported by its person", () => {
   ];
   const p = buildProgress(items, [], ["student"]);
   assert.equal(p.onboarding[0].selfReport, true);
+});
+
+test("next up: a blocker, the next Baseline item, then an unlocked skill", () => {
+  const items = [
+    item("onb-safety-test", "onboarding", {
+      roles: ["student"],
+      sort_order: 1,
+    }),
+    item("onb-handbook", "onboarding", { roles: ["student"], sort_order: 2 }),
+    item("base-git", "baseline", {
+      baseline: true,
+      roles: ["student"],
+      sort_order: 3,
+    }),
+    item("base-robot", "baseline", {
+      baseline: true,
+      roles: ["student"],
+      sort_order: 4,
+    }),
+    item("prog-python", "programming", {
+      roles: ["student"],
+      sort_order: 5,
+      tree_name: "Programming",
+    }),
+    item("prog-cli", "programming", {
+      roles: ["student"],
+      sort_order: 6,
+      requires: ["prog-python"],
+      tree_name: "Programming",
+    }),
+    item("prog-mapping", "programming", {
+      roles: ["student"],
+      sort_order: 7,
+      requires: ["prog-cli"],
+      tree_name: "Programming",
+    }),
+  ];
+  const statuses = [
+    done("onb-handbook"),
+    done("base-git"),
+    done("prog-python"),
+  ];
+  const steps = nextUp(items, statuses, ["student"]);
+  assert.deepEqual(
+    steps.map((s) => s.id),
+    ["onb-safety-test", "base-robot", "prog-cli"],
+  );
+  assert.equal(steps[0].hold, true);
+  assert.equal(steps[0].why, "Onboarding · 1 of 2 done");
+  assert.equal(steps[1].why, "Next in Baseline · 1 of 2 done");
+  assert.equal(
+    steps[2].why,
+    "Open now: you finished prog-python · Programming, 1 done",
+  );
+});
+
+test("next up: a mentor with nothing started gets their onboarding, at most three", () => {
+  const items = ["a", "b", "c", "d"].map((x, i) =>
+    item(`onb-${x}`, "onboarding", { roles: ["mentor"], sort_order: i }),
+  );
+  assert.deepEqual(
+    nextUp(items, [], ["mentor"]).map((s) => s.id),
+    ["onb-a", "onb-b", "onb-c"],
+  );
+});
+
+test("next up: nothing left gives nothing", () => {
+  const items = [item("onb-a", "onboarding", { roles: ["mentor"] })];
+  assert.deepEqual(nextUp(items, [done("onb-a")], ["mentor"]), []);
 });
