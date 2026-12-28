@@ -5,7 +5,7 @@
 -- Everything rolls back at the end.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(14);
 
 insert into auth.users (id, email, email_confirmed_at) values
   ('bbbbbbbb-0000-4000-8000-000000000001', 'avery@school.test', now()),
@@ -31,6 +31,7 @@ insert into public.skill_parts (item_id, id, name, sort_order, verify_by) values
 insert into public.skill_status (person_id, item_id, status) values
   ('aaaaaaaa-0000-4000-8000-000000000001', 't-prereq', 'complete'),
   ('aaaaaaaa-0000-4000-8000-000000000001', 't-any-mentor', 'complete');
+update public.skill_items set tree_id = 'test', description = 'Ask a mentor.' where id = 't-prereq';
 -- Only this test's items, so seed items don't shift the results.
 create temporary view my_test_skills as
   select s from jsonb_array_elements(public.my_signoff_skills() -> 'skills') s
@@ -57,6 +58,11 @@ select results_eq(
   $$select s ->> 'id', (s ->> 'can_pass')::boolean, (s ->> 'can_revoke')::boolean from my_test_skills order by 1$$,
   $$values ('t-any-mentor', true, true), ('t-lead-safety', false, true), ('t-mentors', true, true), ('t-prereq', true, true)$$,
   'mentor: any-mentor items to pass, a safety item to revoke, not lead-mentor-only items'
+);
+select results_eq(
+  $$select s ->> 'tree_id', s ->> 'description' from my_test_skills where s ->> 'id' = 't-prereq'$$,
+  $$values ('test', 'Ask a mentor.')$$,
+  'each skill has its tree id and description, for the skill tree link'
 );
 select results_eq(
   $$select p ->> 'name', p ->> 'status', p -> 'missing' from jsonb_array_elements(public.signoff_people('t-any-mentor')) p

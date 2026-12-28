@@ -146,6 +146,9 @@ import Base from "../../layouts/Base.astro";
   .ready :global(.actions a) {
     color: var(--green-ink);
   }
+  .ready :global(a.what) {
+    color: var(--ink);
+  }
   .ready :global(.count) {
     font-weight: 700;
     color: var(--green-ink);
@@ -370,14 +373,18 @@ import Base from "../../layouts/Base.astro";
     const box = el("div", "", "skill");
     const signoff = el("a", "Sign them off");
     signoff.href = `/members/signoff/?ready=1#${encodeURIComponent(g.id)}`;
-    const about = el("a", "What is this?");
-    about.href = skillTreeUrl(g.id);
-    about.target = "_blank";
-    about.rel = "noopener";
+    const details = skillTreeUrl(g.tree_id, g.id);
+    const link = (text: string, className = "") => {
+      const a = el("a", text, className);
+      a.href = details;
+      a.target = "_blank";
+      a.rel = "noopener";
+      return a;
+    };
     const actions = el("span", "", "actions");
-    actions.append(signoff, about);
+    actions.append(signoff, link("What is this?"));
     box.append(
-      el("span", g.name, "what"),
+      link(g.name, "what"),
       el("span", `${g.people.length} ready`, "count"),
       g.description ? el("p", summary(g.description), "about") : "",
       el(

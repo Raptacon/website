@@ -21,6 +21,7 @@ insert into public.skill_items (id, name, tree_name, roles, verify_method, verif
 insert into public.skill_status (person_id, item_id, status) values
   ('aaaaaaaa-0000-4000-8000-000000000001', 't-pre', 'complete');
 update public.skill_items set description = 'Talk it through with a mentor.' where id = 't-pre';
+update public.skill_items set tree_id = 'test' where id like 't-%';
 create temporary view ready_here as
   select g ->> 'id' as id, p ->> 'name' as name
   from jsonb_array_elements(public.signoff_ready()) g, jsonb_array_elements(g -> 'people') p
@@ -40,9 +41,9 @@ select results_eq(
   'mentor: people with the prerequisites done and the skill not yet; nothing they can''t sign off'
 );
 select is(
-  (select g ->> 'tree_name' from jsonb_array_elements(public.signoff_ready()) g where g ->> 'id' = 't-after'),
-  'Test',
-  'each skill names its tree'
+  (select array[g ->> 'tree_id', g ->> 'tree_name'] from jsonb_array_elements(public.signoff_ready()) g where g ->> 'id' = 't-after'),
+  array['test', 'Test'],
+  'each skill names its tree, with its id for the skill tree link'
 );
 select results_eq(
   $$select g ->> 'id', g ->> 'description', (g ->> 'open_to_all')::boolean
