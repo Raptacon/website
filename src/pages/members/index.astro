@@ -42,10 +42,19 @@ import Base from "../../layouts/Base.astro";
     <section id="ready" class="card" hidden>
       <h2>Ready for you to sign off</h2>
       <p class="lede">
-        People who've finished the prerequisites for skills you sign off. Tap
-        one to sign them off.
+        Skills you sign off and who's ready for them. Open one to sign people
+        off, or see what it is in the skill tree.
       </p>
-      <div class="ready" id="ready-list"></div>
+      <div class="ready" id="ready-earned" hidden>
+        <h3>Finished the prerequisites</h3>
+      </div>
+      <div class="ready" id="ready-open" hidden>
+        <h3>Anyone can do these</h3>
+        <p class="lede">
+          No prerequisites, so they suit a group session: run it at a meeting,
+          then tick everyone who took part and sign them off together.
+        </p>
+      </div>
     </section>
     <div id="progress"></div>
     <button id="sign-out" type="button">
@@ -104,16 +113,38 @@ import Base from "../../layouts/Base.astro";
     display: grid;
     gap: 0.5rem;
   }
-  .ready :global(a) {
+  .ready h3 {
+    margin: 0.25rem 0 0;
+    font-size: 0.8rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .ready :global(.skill) {
     display: grid;
     grid-template-columns: 1fr auto;
     gap: 0.2rem 0.6rem;
-    align-items: center;
+    align-items: baseline;
     padding: 0.6rem 0.75rem;
     border: 1px solid var(--line);
     border-radius: 0.5rem;
-    color: var(--ink);
-    text-decoration: none;
+  }
+  .ready :global(.about),
+  .ready :global(.actions) {
+    grid-column: 1 / -1;
+  }
+  .ready :global(.about) {
+    margin: 0;
+    font-size: 0.85rem;
+  }
+  .ready :global(.actions) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    font-size: 0.9rem;
+  }
+  .ready :global(.actions a) {
+    color: var(--green-ink);
   }
   .ready :global(.count) {
     font-weight: 700;
@@ -282,6 +313,13 @@ import Base from "../../layouts/Base.astro";
     type SkillItem,
     type SkillStatus,
   } from "../../lib/progress";
+  import {
+    namesPreview,
+    skillTreeUrl,
+    splitReady,
+    summary,
+    type ReadySkill,
+  } from "../../lib/signoff";
 
   const signedOut = document.getElementById("signed-out")!;
   const signedIn = document.getElementById("signed-in")!;
@@ -290,7 +328,8 @@ import Base from "../../layouts/Base.astro";
   const yppNotice = document.getElementById("ypp")!;
   const signoffLink = document.getElementById("signoff-link")!;
   const readyCard = document.getElementById("ready")!;
-  const readyList = document.getElementById("ready-list")!;
+  const readyEarned = document.getElementById("ready-earned")!;
+  const readyOpen = document.getElementById("ready-open")!;
 
   // The skill tree's sign-off links (#signoff-<skill id>) open the sign-off
   // page.
@@ -323,6 +362,38 @@ import Base from "../../layouts/Base.astro";
     if (text) node.textContent = text;
     if (className) node.className = className;
     return node;
+  }
+
+  // One skill on the Ready card: what it is, who's ready, and links to sign
+  // them off and to the skill tree.
+  function readySkill(g: ReadySkill): HTMLElement {
+    const box = el("div", "", "skill");
+    const signoff = el("a", "Sign them off");
+    signoff.href = `/members/signoff/?ready=1#${encodeURIComponent(g.id)}`;
+    const about = el("a", "What is this?");
+    about.href = skillTreeUrl(g.id);
+    about.target = "_blank";
+    about.rel = "noopener";
+    const actions = el("span", "", "actions");
+    actions.append(signoff, about);
+    box.append(
+      el("span", g.name, "what"),
+      el("span", `${g.people.length} ready`, "count"),
+      g.description ? el("p", summary(g.description), "about") : "",
+      el(
+        "span",
+        `${g.tree_name} · ${namesPreview(g.people.map((p) => p.name))}`,
+        "names",
+      ),
+      actions,
+    );
+    return box;
+  }
+
+  function fillReady(section: HTMLElement, skills: ReadySkill[]) {
+    section.querySelectorAll(".skill").forEach((n) => n.remove());
+    section.append(...skills.map(readySkill));
+    section.hidden = !skills.length;
   }
 
   function date(value: string | null): string {
@@ -788,28 +859,10 @@ import Base from "../../layouts/Base.astro";
       // Skills with people ready for them, most ready first.
       const { data: ready } = await supabase.rpc("signoff_ready");
       if (renderId !== renderCount) return;
-      const groups = (ready ?? []) as {
-        id: string;
-        name: string;
-        tree_name: string;
-        people: { id: string; name: string }[];
-      }[];
-      readyList.replaceChildren(
-        ...groups.map((g) => {
-          const a = document.createElement("a");
-          a.href = `/members/signoff/?ready=1#${encodeURIComponent(g.id)}`;
-          a.append(
-            el("span", g.name, "what"),
-            el("span", `${g.people.length} ready`, "count"),
-            el(
-              "span",
-              `${g.tree_name} · ${g.people.map((p) => p.name).join(", ")}`,
-              "names",
-            ),
-          );
-          return a;
-        }),
-      );
+      const groups = (ready ?? []) as ReadySkill[];
+      const { earned, open } = splitReady(groups);
+      fillReady(readyEarned, earned);
+      fillReady(readyOpen, open);
       readyCard.hidden = !groups.length;
     });
     show("in", "Loading your progress…");

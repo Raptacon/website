@@ -202,6 +202,20 @@ import Base from "../../layouts/Base.astro";
   :global(.chosen strong) {
     font-size: 1.1rem;
   }
+  :global(.chosen .about) {
+    flex-basis: 100%;
+    display: grid;
+    gap: 0.35rem;
+    font-size: 0.9rem;
+  }
+  :global(.chosen .desc) {
+    margin: 0;
+    max-width: 65ch;
+  }
+  :global(.chosen .about a) {
+    justify-self: start;
+    color: var(--green-ink);
+  }
   :global(.chosen .tree) {
     display: block;
     font-size: 0.85rem;
@@ -436,6 +450,7 @@ import Base from "../../layouts/Base.astro";
     prerequisiteWarning,
     refusalText,
     skillIdFromHash,
+    skillTreeUrl,
     submitLabel,
     visiblePeople,
     type Result,
@@ -549,6 +564,20 @@ import Base from "../../layouts/Base.astro";
                 },
               },
               "Change",
+            ),
+            el(
+              "div",
+              { class: "about" },
+              s.description ? el("p", { class: "desc" }, s.description) : null,
+              el(
+                "a",
+                {
+                  href: skillTreeUrl(s.id),
+                  target: "_blank",
+                  rel: "noopener",
+                },
+                "What is this? See it in the skill tree",
+              ),
             ),
           )
         : el("p", { class: "hint" }, "Choose a skill to sign off."),

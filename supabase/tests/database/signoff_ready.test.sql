@@ -4,7 +4,7 @@
 -- seed.local.sql can add people. Everything rolls back at the end.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(6);
+select plan(8);
 
 insert into auth.users (id, email, email_confirmed_at) values
   ('bbbbbbbb-0000-4000-8000-000000000001', 'avery@school.test', now()),
@@ -20,6 +20,7 @@ insert into public.skill_items (id, name, tree_name, roles, verify_method, verif
   ('t-lead', 'Lead mentor only', 'Test', array['student'], 'signoff', '{"role": "lead-mentor"}', '{}', 902);
 insert into public.skill_status (person_id, item_id, status) values
   ('aaaaaaaa-0000-4000-8000-000000000001', 't-pre', 'complete');
+update public.skill_items set description = 'Talk it through with a mentor.' where id = 't-pre';
 create temporary view ready_here as
   select g ->> 'id' as id, p ->> 'name' as name
   from jsonb_array_elements(public.signoff_ready()) g, jsonb_array_elements(g -> 'people') p
@@ -42,6 +43,18 @@ select is(
   (select g ->> 'tree_name' from jsonb_array_elements(public.signoff_ready()) g where g ->> 'id' = 't-after'),
   'Test',
   'each skill names its tree'
+);
+select results_eq(
+  $$select g ->> 'id', g ->> 'description', (g ->> 'open_to_all')::boolean
+    from jsonb_array_elements(public.signoff_ready()) with ordinality as x (g, n)
+    where g ->> 'id' like 't-%' order by n$$,
+  $$values ('t-after', '', false), ('t-pre', 'Talk it through with a mentor.', true)$$,
+  'each skill has its description; skills reached through prerequisites come before ones open to all'
+);
+select is(
+  (select (g ->> 'open_to_all')::boolean from jsonb_array_elements(public.signoff_ready()) g where g ->> 'id' = 't-after'),
+  false,
+  'a skill with a prerequisite is not open to all'
 );
 reset role;
 
