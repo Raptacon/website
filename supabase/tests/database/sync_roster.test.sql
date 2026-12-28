@@ -2,7 +2,7 @@
 -- Starts from the invented seed people; everything rolls back at the end.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(23);
 
 -- Only the service role may sync.
 set local role authenticated;
@@ -26,9 +26,9 @@ set local role service_role;
 select is(
   public.sync_roster($${
     "people": [
-      {"roster_key": "student:avery-quinn", "display_name": "Avery Q.", "status": "active"},
+      {"roster_key": "student:avery-quinn", "display_name": "Avery Q.", "status": "active", "roster_tabs": ["Students_Active", "Somewhere_Else"]},
       {"roster_key": "adult:morgan-quinn", "display_name": "Morgan Quinn", "status": "active", "mentor_ypp_pending": true},
-      {"roster_key": "adult:drew-lee", "display_name": "Drew Lee", "status": "active", "parent_unlinked": true}
+      {"roster_key": "adult:drew-lee", "display_name": "Drew Lee", "status": "active", "parent_unlinked": true, "roster_tabs": ["Parents_Active", "MentorsVolunteers_Active"]}
     ],
     "memberships": [
       {"roster_key": "student:avery-quinn", "kind": "student"},
@@ -62,6 +62,12 @@ select results_eq(
   $$select roster_key, mentor_ypp_pending, parent_unlinked from public.people where status = 'active' order by 1$$,
   $$values ('adult:drew-lee', false, true), ('adult:morgan-quinn', true, false), ('student:avery-quinn', false, false)$$,
   'onboarding flags are kept as sent, false when not sent'
+);
+select results_eq(
+  $$select roster_key, roster_tabs from public.people where status = 'active' order by 1$$,
+  $$values ('adult:drew-lee', array['Parents_Active', 'MentorsVolunteers_Active']), ('adult:morgan-quinn', '{}'::text[]),
+    ('student:avery-quinn', array['Students_Active'])$$,
+  'roster tabs are kept as sent, only the three roster tabs'
 );
 select results_eq(
   $$select status from public.people where roster_key = 'adult:riley-park'$$,

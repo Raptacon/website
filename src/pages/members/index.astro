@@ -29,6 +29,9 @@ import Base from "../../layouts/Base.astro";
         when it shows complete, a lead mentor marks it on the roster and this
         message goes away.
       </p>
+      <button class="why-link" type="button">
+        Why am I seeing this?
+      </button>
     </section>
     <section id="unlinked-parent" class="notice" hidden>
       <h2>We couldn't connect you to your student</h2>
@@ -38,6 +41,9 @@ import Base from "../../layouts/Base.astro";
         signed up with. Ask a lead mentor to fix it, and your student's progress
         will show here.
       </p>
+      <button class="why-link" type="button">
+        Why am I seeing this?
+      </button>
     </section>
     <section id="ready" class="card" hidden>
       <h2>Ready for you to sign off</h2>
@@ -64,6 +70,30 @@ import Base from "../../layouts/Base.astro";
       </div>
     </section>
     <div id="progress"></div>
+    <details id="seen" class="seen" hidden>
+      <summary>
+        How the portal sees you
+        <span class="sub">
+          Who you're signed in as, and why you see what you see. Handy when
+          something looks wrong.
+        </span>
+      </summary>
+      <div class="seen-body">
+        <dl id="seen-facts"></dl>
+        <h3>Why you see what you see</h3>
+        <ul class="why" id="seen-why"></ul>
+        <div class="help">
+          <span>
+            Something wrong? Copy this and send it to a lead mentor. It has no
+            email addresses or School IDs.
+          </span>
+          <button id="seen-copy" class="copy" type="button">
+            Copy for a lead mentor
+          </button>
+          <pre id="seen-text"></pre>
+        </div>
+      </div>
+    </details>
     <button id="sign-out" type="button">
       Sign out
     </button>
@@ -218,6 +248,104 @@ import Base from "../../layouts/Base.astro";
     margin: 0;
     font-size: 1.1rem;
   }
+  .why-link {
+    justify-self: start;
+    background: none;
+    border: 0;
+    padding: 0.15rem 0;
+    color: var(--green-ink);
+    text-decoration: underline;
+    font: inherit;
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+  .seen {
+    border: 1px solid var(--line);
+    border-radius: 0.6rem;
+    margin-block: 0 1.5rem;
+  }
+  .seen summary {
+    cursor: pointer;
+    padding: 0.75rem 1rem;
+    font-weight: 600;
+  }
+  .seen summary .sub {
+    display: block;
+    font-weight: 400;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  .seen-body {
+    display: grid;
+    gap: 0.9rem;
+    padding: 0 1rem 1rem;
+  }
+  .seen h3 {
+    margin: 0.25rem 0 0;
+    font-size: 0.8rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  #seen-facts {
+    margin: 0;
+    display: grid;
+    grid-template-columns: minmax(8rem, auto) 1fr;
+    gap: 0.45rem 0.9rem;
+    font-size: 0.92rem;
+  }
+  #seen-facts :global(dt) {
+    color: var(--muted);
+  }
+  #seen-facts :global(dd) {
+    margin: 0;
+  }
+  .why {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 0.45rem;
+    font-size: 0.92rem;
+  }
+  .why :global(li) {
+    border-left: 3px solid var(--line);
+    padding-left: 0.6rem;
+  }
+  .why :global(li.odd) {
+    border-left-color: var(--green-ink);
+    font-weight: 500;
+  }
+  .why :global(li.odd strong::before) {
+    content: "Check: ";
+  }
+  .help {
+    display: grid;
+    gap: 0.5rem;
+    font-size: 0.88rem;
+    color: var(--muted);
+  }
+  .copy {
+    justify-self: start;
+  }
+  #seen-text {
+    margin: 0;
+    font-size: 0.78rem;
+    border: 1px solid var(--line);
+    border-radius: 0.4rem;
+    padding: 0.6rem;
+    overflow-x: auto;
+    white-space: pre-wrap;
+  }
+  @media (max-width: 420px) {
+    #seen-facts {
+      grid-template-columns: 1fr;
+      gap: 0.1rem;
+    }
+    #seen-facts :global(dd) {
+      margin-bottom: 0.45rem;
+    }
+  }
   #progress :global(.notice h3) {
     margin: 0;
     font-size: 1rem;
@@ -329,6 +457,14 @@ import Base from "../../layouts/Base.astro";
     type SkillStatus,
   } from "../../lib/progress";
   import {
+    membershipLabels,
+    rosterTabLabels,
+    signedInLine,
+    summaryText,
+    whyLines,
+    type PortalView,
+  } from "../../lib/portal-view";
+  import {
     askLine,
     namesPreview,
     skillTreeUrl,
@@ -354,11 +490,70 @@ import Base from "../../layouts/Base.astro";
     location.replace(`/members/signoff/${location.hash}`);
   }
   const unlinkedNotice = document.getElementById("unlinked-parent")!;
+  const seen = document.getElementById("seen") as HTMLDetailsElement;
+  let seenText = "";
+  document.querySelectorAll(".why-link").forEach((b) =>
+    b.addEventListener("click", () => {
+      seen.open = true;
+      seen.scrollIntoView({ block: "start" });
+    }),
+  );
+  document.getElementById("seen-copy")!.addEventListener("click", async (e) => {
+    const button = e.currentTarget as HTMLButtonElement;
+    try {
+      await navigator.clipboard.writeText(seenText);
+      button.textContent = "Copied";
+    } catch {
+      button.textContent = "Select the text below and copy it";
+    }
+  });
+
+  // "How the portal sees you": their sign-in, roster rows, memberships and
+  // roles, and why the page shows what it shows.
+  async function renderSeen(renderId: number, canSignOff: boolean) {
+    const { data } = await supabase.rpc("my_portal_view");
+    if (renderId !== renderCount || !data) return;
+    const v = data as PortalView;
+    const synced = v.synced_at
+      ? new Date(v.synced_at).toLocaleString([], {
+          dateStyle: "medium",
+          timeStyle: "short",
+        })
+      : "";
+    const s = signedInLine(v);
+    const facts: [string, string][] = [
+      [
+        "Signed in with",
+        `${s.how}${s.value ? ` ${s.value}` : ""}${s.by ? `, matched by ${s.by}` : ""}`,
+      ],
+      ["On the roster", rosterTabLabels(v).join(", ") || "None"],
+      ["Member as", membershipLabels(v).join(", ") || "None"],
+      ["Roles this season", v.roles.join(", ") || "None"],
+      ["Roster last synced", synced || "Unknown"],
+    ];
+    document
+      .getElementById("seen-facts")!
+      .replaceChildren(
+        ...facts.flatMap(([k, val]) => [el("dt", k), el("dd", val)]),
+      );
+    const lines = whyLines(v, canSignOff);
+    document.getElementById("seen-why")!.replaceChildren(
+      ...lines.map((l) => {
+        const li = el("li", "", l.odd ? "odd" : "");
+        li.append(el("strong", l.title), `: ${l.text}`);
+        return li;
+      }),
+    );
+    seenText = summaryText(v, lines, synced);
+    document.getElementById("seen-text")!.textContent = seenText;
+    seen.hidden = false;
+  }
   const status = document.getElementById("status")!;
 
   function show(section: "out" | "in", message = "") {
     if (section === "out") {
       readyCard.hidden = true;
+      seen.hidden = true;
       yppNotice.hidden = true;
       signoffLink.hidden = true;
       unlinkedNotice.hidden = true;
@@ -876,6 +1071,7 @@ import Base from "../../layouts/Base.astro";
     supabase.rpc("my_signoff_skills").then(async ({ data }) => {
       if (renderId !== renderCount) return;
       const canSignOff = Boolean(data?.enabled && data.skills?.length);
+      void renderSeen(renderId, canSignOff);
       signoffLink.hidden = !canSignOff;
       if (!canSignOff) return;
       // Skills with people ready for them, most ready first.
