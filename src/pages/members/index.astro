@@ -51,6 +51,17 @@ import Base from "../../layouts/Base.astro";
 </Base>
 
 <style>
+  #progress :global(.report) {
+    margin-left: auto;
+    padding: 0.2rem 0.6rem;
+    border: 1px solid var(--line);
+    border-radius: 0.4rem;
+    background: var(--paper);
+    color: var(--green-ink);
+    font: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
   .button {
     display: inline-block;
     padding: 0.6rem 1rem;
@@ -174,6 +185,8 @@ import Base from "../../layouts/Base.astro";
     linkedSkill,
     memberRoles,
     notices,
+    withPendingReports,
+    type PendingReport,
     parseDate,
     skillIdFromHash,
     type ProgressItem,
@@ -247,7 +260,12 @@ import Base from "../../layouts/Base.astro";
 
   // anchor: give the row its skill's link target (only in the signed-in
   // person's own section, so ids stay unique on a parent's page).
-  function itemRow(item: ProgressItem, anchor = false): HTMLLIElement {
+  function itemRow(
+    item: ProgressItem,
+    anchor = false,
+    // The signed-in person's own item: self-reported ones get a button.
+    canReport = false,
+  ): HTMLLIElement {
     const li = el("li", "", item.status);
     if (anchor) li.id = `skill-${item.id}`;
     const mark = { complete: "✓", in_progress: "◐", todo: "○" }[item.status];
@@ -263,7 +281,35 @@ import Base from "../../layouts/Base.astro";
     }
     if (item.value) meta.push(item.value);
     if (meta.length) li.append(el("span", meta.join(" · "), "meta"));
+    if (canReport && item.selfReport) li.append(reportButton(item));
     return li;
+  }
+
+  // "I've done this" on an item the person reports themselves, or "Undo" once
+  // done. The roster catches up within 15 minutes; the page shows it now.
+  function reportButton(item: ProgressItem): HTMLButtonElement {
+    const done = item.status === "complete";
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "report";
+    b.textContent = done ? "Undo" : "I've done this";
+    b.addEventListener("click", async () => {
+      b.disabled = true;
+      const { error } = await supabase.rpc("record_self_report", {
+        item_id: item.id,
+        done: !done,
+      });
+      if (error) {
+        status.textContent = `Couldn't record that: ${error.message.replace(/^signoff refused \([a-z-]+\): /, "")}`;
+        b.disabled = false;
+        return;
+      }
+      status.textContent = done
+        ? `Undone: ${item.name}.`
+        : `Recorded: ${item.name}.`;
+      render();
+    });
+    return b;
   }
 
   function personSection(
@@ -307,7 +353,7 @@ import Base from "../../layouts/Base.astro";
         el("h3", `Onboarding · ${done} of ${p.onboarding.length}`),
       );
       const ul = el("ul");
-      p.onboarding.forEach((i) => ul.append(itemRow(i, own)));
+      p.onboarding.forEach((i) => ul.append(itemRow(i, own, own)));
       section.append(ul);
     }
 
@@ -323,7 +369,7 @@ import Base from "../../layouts/Base.astro";
       );
       if (p.baseline.next.length) {
         const ul = el("ul");
-        p.baseline.next.forEach((i) => ul.append(itemRow(i, own)));
+        p.baseline.next.forEach((i) => ul.append(itemRow(i, own, own)));
         section.append(ul);
       }
     }
@@ -344,7 +390,7 @@ import Base from "../../layouts/Base.astro";
       if (t.inProgress) counts.push(`${t.inProgress} in progress`);
       details.append(el("summary", `${t.name} · ${counts.join(", ")}`));
       const ul = el("ul");
-      t.items.forEach((i) => ul.append(itemRow(i, own)));
+      t.items.forEach((i) => ul.append(itemRow(i, own, own)));
       details.append(ul);
       section.append(details);
     });
@@ -356,7 +402,7 @@ import Base from "../../layouts/Base.astro";
       const card: HTMLElement[] = [el("h3", "Linked skill")];
       if (linked) {
         const ul = el("ul");
-        const row = itemRow(linked.item, true);
+        const row = itemRow(linked.item, true, own);
         row.append(
           el(
             "span",
@@ -437,7 +483,7 @@ import Base from "../../layouts/Base.astro";
       .map((m) => m.student_id as string);
     const ids = [personId, ...studentIds];
 
-    const [people, kinds, holders, roles, items, statuses, hours] =
+    const [people, kinds, holders, roles, items, statuses, hours, pending] =
       await Promise.all([
         supabase
           .from("people")
@@ -455,7 +501,7 @@ import Base from "../../layouts/Base.astro";
         supabase
           .from("skill_items")
           .select(
-            "id, name, tree_id, tree_name, sort_order, baseline, roles, required, side_quest",
+            "id, name, tree_id, tree_name, sort_order, baseline, roles, required, side_quest, verify_method",
           ),
         supabase
           .from("skill_status")
@@ -467,10 +513,24 @@ import Base from "../../layouts/Base.astro";
           .from("person_hours")
           .select("person_id, season_hours, all_time_hours, last_checkin")
           .in("person_id", ids),
+        // Their own self-reports the roster hasn't copied yet.
+        supabase
+          .from("skill_signoffs")
+          .select("item_id, action, recorded_at")
+          .eq("person_id", personId)
+          .eq("verifier_id", personId)
+          .is("copied_at", null),
       ]);
-    const failed = [people, kinds, holders, roles, items, statuses, hours].find(
-      (r) => r.error,
-    );
+    const failed = [
+      people,
+      kinds,
+      holders,
+      roles,
+      items,
+      statuses,
+      hours,
+      pending,
+    ].find((r) => r.error);
     if (failed?.error) throw failed.error;
 
     const boardRoles = new Set(
@@ -502,14 +562,20 @@ import Base from "../../layouts/Base.astro";
           .filter((h) => h.person_id === id && conditionRoles.has(h.role_id))
           .map((h) => conditionRoles.get(h.role_id)!),
       );
+      const theirs = (
+        (statuses.data ?? []) as (SkillStatus & { person_id: string })[]
+      ).filter((s) => s.person_id === id);
       sections.push(
         personSection(
           id === personId ? "My progress" : `${name}'s progress`,
           personRoles,
           (items.data ?? []) as SkillItem[],
-          (
-            (statuses.data ?? []) as (SkillStatus & { person_id: string })[]
-          ).filter((s) => s.person_id === id),
+          id === personId
+            ? withPendingReports(
+                theirs,
+                (pending.data ?? []) as PendingReport[],
+              )
+            : theirs,
           (hours.data ?? []).find((h) => h.person_id === id),
           id === personId,
           linkedId,
