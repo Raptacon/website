@@ -13,6 +13,8 @@ export interface SkillItem {
   roles: string[];
   required: boolean;
   side_quest: boolean;
+  // "self": the person reports it themselves ("I've done this").
+  verify_method?: string;
 }
 
 export interface SkillStatus {
@@ -34,6 +36,8 @@ export interface ProgressItem {
   partsDone: number;
   partsTotal: number;
   value: string;
+  // Reported by the person themselves, so they can record or undo it.
+  selfReport: boolean;
 }
 
 export interface TreeProgress {
@@ -80,6 +84,7 @@ function toItem(item: SkillItem, s: SkillStatus | undefined): ProgressItem {
     partsDone: s?.parts_done ?? 0,
     partsTotal: s?.parts_total ?? 0,
     value: s?.value ?? "",
+    selfReport: item.verify_method === "self",
   };
 }
 
@@ -241,4 +246,38 @@ export function notices(
       return item && appliesTo(item, roles) && !done.has(id);
     })
     .map(([id, n]) => ({ id, ...n }));
+}
+
+export interface PendingReport {
+  item_id: string;
+  action: string;
+  recorded_at: string;
+}
+
+// The roster's statuses with the person's own self-reports that it hasn't
+// copied yet laid over them (the roster catches up within 15 minutes): the
+// latest report per item wins, done or undone.
+export function withPendingReports(
+  statuses: SkillStatus[],
+  pending: PendingReport[],
+): SkillStatus[] {
+  const latest = new Map<string, PendingReport>();
+  for (const r of [...pending].sort((a, b) =>
+    a.recorded_at.localeCompare(b.recorded_at),
+  ))
+    latest.set(r.item_id, r);
+  const out = statuses.filter((s) => !latest.has(s.item_id));
+  for (const [itemId, r] of latest) {
+    if (r.action !== "complete") continue;
+    out.push({
+      item_id: itemId,
+      status: "complete",
+      completed_at: r.recorded_at,
+      parts_done: 0,
+      parts_total: 0,
+      value: "",
+      verified_by: "",
+    });
+  }
+  return out;
 }

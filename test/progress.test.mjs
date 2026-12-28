@@ -8,6 +8,7 @@ import {
   notices,
   parseDate,
   skillIdFromHash,
+  withPendingReports,
 } from "../src/lib/progress.ts";
 
 const item = (id, tree_id, extra = {}) => ({
@@ -197,4 +198,61 @@ test("notices: unfinished dues and safety items that apply, in a fixed order", (
 
 test("notices: an item missing from the catalog gives no notice", () => {
   assert.deepEqual(notices([], [], ["student"]), []);
+});
+
+test("self-reports not yet in the roster show over its statuses", () => {
+  const roster = [
+    {
+      item_id: "onb-discord",
+      status: "complete",
+      completed_at: "2026-12-01",
+      parts_done: 0,
+      parts_total: 0,
+      value: "",
+      verified_by: "",
+    },
+    {
+      item_id: "base-git",
+      status: "complete",
+      completed_at: "2026-12-02",
+      parts_done: 0,
+      parts_total: 0,
+      value: "",
+      verified_by: "Riley Park",
+    },
+  ];
+  const pending = [
+    {
+      item_id: "onb-remind",
+      action: "complete",
+      recorded_at: "2026-12-27T20:00:00Z",
+    },
+    {
+      item_id: "onb-discord",
+      action: "complete",
+      recorded_at: "2026-12-27T20:01:00Z",
+    },
+    {
+      item_id: "onb-discord",
+      action: "revoke",
+      recorded_at: "2026-12-27T20:02:00Z",
+    },
+  ];
+  const out = withPendingReports(roster, pending);
+  assert.deepEqual(out.map((s) => s.item_id).sort(), [
+    "base-git",
+    "onb-remind",
+  ]);
+  assert.equal(out.find((s) => s.item_id === "onb-remind").status, "complete");
+});
+
+test("an item marked self can be reported by its person", () => {
+  const items = [
+    item("onb-remind", "onboarding", {
+      roles: ["student"],
+      verify_method: "self",
+    }),
+  ];
+  const p = buildProgress(items, [], ["student"]);
+  assert.equal(p.onboarding[0].selfReport, true);
 });
