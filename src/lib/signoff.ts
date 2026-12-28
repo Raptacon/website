@@ -179,17 +179,32 @@ export interface ReadySkill {
   description: string;
   // No prerequisites: everyone it's for is ready.
   open_to_all: boolean;
+  // The signed-in person may pass it only as the lead mentor; signers are who
+  // its own rule allows, to ask first.
+  reminder: boolean;
+  signers: string[];
   people: { id: string; name: string }[];
 }
 
-// Ready skills in two groups: ones people reached by finishing prerequisites,
-// and ones open to everyone (good for one group session).
+// Ready skills in three groups: ones people reached by finishing
+// prerequisites, ones open to everyone (good for one group session), and
+// reminders for the lead mentor of skills their own signers should pass.
 export function splitReady(skills: ReadySkill[]): {
   earned: ReadySkill[];
   open: ReadySkill[];
+  reminders: ReadySkill[];
 } {
+  const own = skills.filter((s) => !s.reminder);
   return {
-    earned: skills.filter((s) => !s.open_to_all),
-    open: skills.filter((s) => s.open_to_all),
+    earned: own.filter((s) => !s.open_to_all),
+    open: own.filter((s) => s.open_to_all),
+    reminders: skills.filter((s) => s.reminder),
   };
+}
+
+// Who to ask about a reminder.
+export function askLine(signers: string[]): string {
+  return signers.length
+    ? `Ask ${namesPreview(signers, 3)}`
+    : "Nobody holds the role that signs this yet: check the Roles tab";
 }

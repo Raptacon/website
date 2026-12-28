@@ -4,7 +4,7 @@
 -- seed.local.sql can add people. Everything rolls back at the end.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(8);
+select plan(11);
 
 insert into auth.users (id, email, email_confirmed_at) values
   ('bbbbbbbb-0000-4000-8000-000000000001', 'avery@school.test', now()),
@@ -84,6 +84,36 @@ select results_eq(
   $$select id, name from ready_here where id = 't-pre'$$,
   $$select null::text, null::text where false$$,
   'someone who has the skill is no longer listed'
+);
+reset role;
+
+-- Riley as the lead mentor: a skill its rule gives to others (Jordan, the
+-- programming lead) is a reminder naming them; a safety skill whose rule
+-- doesn't name the lead mentor isn't offered at all.
+insert into public.roles (id, name, category, role, tree) values
+  ('lead-mentor', 'Lead mentor', 'subteam-mentor', 'lead-mentor', '')
+on conflict (id) do nothing;
+insert into public.role_holders (person_id, role_id) values
+  ('aaaaaaaa-0000-4000-8000-000000000005', 'lead-mentor');
+insert into public.skill_items (id, name, tree_id, tree_name, roles, verify_method, verify_by, safety, sort_order) values
+  ('t-prog', 'Programming skill', 'test', 'Test', array['student'], 'signoff', '{"role": "subteam-lead", "tree": "programming"}', false, 903),
+  ('t-prog-safe', 'Programming safety skill', 'test', 'Test', array['student'], 'signoff', '{"role": "subteam-lead", "tree": "programming"}', true, 904);
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "bbbbbbbb-0000-4000-8000-000000000005", "role": "authenticated"}';
+select is(
+  (select array[(g ->> 'reminder'), (g -> 'signers')::text] from jsonb_array_elements(public.signoff_ready()) g where g ->> 'id' = 't-prog'),
+  array['true', '["Jordan Blake"]'],
+  'lead mentor: a skill for its own signers is a reminder naming them'
+);
+select is(
+  (select (g ->> 'reminder')::boolean from jsonb_array_elements(public.signoff_ready()) g where g ->> 'id' = 't-after'),
+  false,
+  'lead mentor: a skill whose rule names them is not a reminder'
+);
+select is(
+  (select count(*)::int from jsonb_array_elements(public.signoff_ready()) g where g ->> 'id' = 't-prog-safe'),
+  0,
+  'lead mentor: a safety skill whose rule doesn''t name them isn''t offered'
 );
 reset role;
 

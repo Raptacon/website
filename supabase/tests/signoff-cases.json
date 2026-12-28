@@ -325,6 +325,29 @@
       "by": {
         "role": "lead-mentor"
       }
+    },
+    "c-chain-a": {
+      "name": "Internet safety (chain)",
+      "roles": ["student"],
+      "method": "signoff",
+      "by": {
+        "role": "mentor"
+      }
+    },
+    "c-chain-b": {
+      "name": "GitHub linked (chain)",
+      "roles": ["student"],
+      "method": "auto",
+      "requires": ["c-chain-a"]
+    },
+    "c-chain-c": {
+      "name": "Git basics (chain)",
+      "roles": ["student"],
+      "method": "signoff",
+      "requires": ["c-chain-b"],
+      "by": {
+        "role": "mentor"
+      }
     }
   },
   "complete": [
@@ -347,6 +370,18 @@
     {
       "person": "mia",
       "item": "c-glasses"
+    },
+    {
+      "person": "ben",
+      "item": "c-chain-b"
+    },
+    {
+      "person": "lee",
+      "item": "c-chain-a"
+    },
+    {
+      "person": "lee",
+      "item": "c-chain-b"
     }
   ],
   "cases": [
@@ -715,6 +750,49 @@
       "people": ["ida"],
       "expect": "ok",
       "why": "enough all-time hours opens it"
+    },
+    {
+      "signer": "lou",
+      "item": "c-prog-git",
+      "people": ["ana"],
+      "expect": "ok",
+      "why": "the lead mentor can pass a skill whose rule names others"
+    },
+    {
+      "signer": "lou",
+      "item": "c-prog-sim",
+      "part": "a",
+      "people": ["ana"],
+      "expect": "ok",
+      "why": "the lead mentor can pass a part whose rule names others"
+    },
+    {
+      "signer": "lou",
+      "item": "c-lathe",
+      "people": ["ana"],
+      "expect": "not-allowed",
+      "why": "a safety skill is passed only by the people its rule names, even by the lead mentor"
+    },
+    {
+      "signer": "lou",
+      "item": "c-dues-receipt",
+      "people": ["ana"],
+      "expect": "not-allowed",
+      "why": "a skill only the board signs stays with the board"
+    },
+    {
+      "signer": "pat",
+      "item": "c-chain-c",
+      "people": ["ben"],
+      "expect": "prereq",
+      "why": "a prerequisite counts only once its own prerequisites are done (Internet safety)"
+    },
+    {
+      "signer": "pat",
+      "item": "c-chain-c",
+      "people": ["lee"],
+      "expect": "ok",
+      "why": "with the whole chain done, the skill is open"
     }
   ],
   "trees": {

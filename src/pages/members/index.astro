@@ -55,6 +55,13 @@ import Base from "../../layouts/Base.astro";
           then tick everyone who took part and sign them off together.
         </p>
       </div>
+      <div class="ready" id="ready-remind" hidden>
+        <h3>Waiting on their mentors</h3>
+        <p class="lede">
+          You can sign these off too, but their subteam's mentors and leads
+          should first. Ask them, or sign off yourself if it can't wait.
+        </p>
+      </div>
     </section>
     <div id="progress"></div>
     <button id="sign-out" type="button">
@@ -145,6 +152,11 @@ import Base from "../../layouts/Base.astro";
   }
   .ready :global(.actions a) {
     color: var(--green-ink);
+  }
+  .ready :global(.ask) {
+    grid-column: 1 / -1;
+    font-size: 0.85rem;
+    font-weight: 600;
   }
   .ready :global(a.what) {
     color: var(--ink);
@@ -317,6 +329,7 @@ import Base from "../../layouts/Base.astro";
     type SkillStatus,
   } from "../../lib/progress";
   import {
+    askLine,
     namesPreview,
     skillTreeUrl,
     splitReady,
@@ -333,6 +346,7 @@ import Base from "../../layouts/Base.astro";
   const readyCard = document.getElementById("ready")!;
   const readyEarned = document.getElementById("ready-earned")!;
   const readyOpen = document.getElementById("ready-open")!;
+  const readyRemind = document.getElementById("ready-remind")!;
 
   // The skill tree's sign-off links (#signoff-<skill id>) open the sign-off
   // page.
@@ -392,6 +406,7 @@ import Base from "../../layouts/Base.astro";
         `${g.tree_name} · ${namesPreview(g.people.map((p) => p.name))}`,
         "names",
       ),
+      g.reminder ? el("span", askLine(g.signers), "ask") : "",
       actions,
     );
     return box;
@@ -867,9 +882,10 @@ import Base from "../../layouts/Base.astro";
       const { data: ready } = await supabase.rpc("signoff_ready");
       if (renderId !== renderCount) return;
       const groups = (ready ?? []) as ReadySkill[];
-      const { earned, open } = splitReady(groups);
+      const { earned, open, reminders } = splitReady(groups);
       fillReady(readyEarned, earned);
       fillReady(readyOpen, open);
+      fillReady(readyRemind, reminders);
       readyCard.hidden = !groups.length;
     });
     show("in", "Loading your progress…");
