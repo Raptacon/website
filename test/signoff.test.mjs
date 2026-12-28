@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   allowedResults,
+  askLine,
   blockedReason,
   doneHeading,
   namesPreview,
@@ -179,20 +180,24 @@ test("namesPreview: the first few, then how many more", () => {
   );
 });
 
-test("splitReady: reached through prerequisites, and open to everyone", () => {
-  const s = (id, open_to_all) => ({
+test("splitReady: reached through prerequisites, open to all, and reminders", () => {
+  const s = (id, open_to_all, reminder = false) => ({
     id,
     name: id,
     tree_id: "t",
     tree_name: "T",
     description: "",
     open_to_all,
+    reminder,
+    signers: [],
     people: [],
   });
-  const { earned, open } = splitReady([
+  const { earned, open, reminders } = splitReady([
     s("a", false),
     s("b", true),
     s("c", false),
+    s("d", false, true),
+    s("e", true, true),
   ]);
   assert.deepEqual(
     earned.map((x) => x.id),
@@ -202,4 +207,14 @@ test("splitReady: reached through prerequisites, and open to everyone", () => {
     open.map((x) => x.id),
     ["b"],
   );
+  assert.deepEqual(
+    reminders.map((x) => x.id),
+    ["d", "e"],
+  );
+});
+
+test("askLine: who to ask, or that nobody holds the role", () => {
+  assert.equal(askLine(["Ana", "Ben"]), "Ask Ana, Ben");
+  assert.equal(askLine(["A", "B", "C", "D"]), "Ask A, B, C +1 more");
+  assert.match(askLine([]), /Nobody holds the role/);
 });

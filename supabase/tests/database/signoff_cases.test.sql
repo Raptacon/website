@@ -2,7 +2,7 @@
 -- Don't edit: change the JSON and run `npm run signoff-cases`.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(52);
+select plan(58);
 
 insert into public.people (id, roster_key, display_name, status) values
   ('5e5e5e5e-0000-4000-8000-000000000001', 'case:lee', 'Lee Hart', 'active'),
@@ -81,7 +81,10 @@ insert into public.skill_items (id, name, roles, parts, verify_method, verify_by
   ('c-core-a', 'Core A', array['student']::text[], 0, 'signoff', '{"role":"mentor"}'::jsonb, array[]::text[], false, '', array['c-core']::text[], 1, null),
   ('c-core-b', 'Core B', array['student']::text[], 0, 'signoff', '{"role":"mentor"}'::jsonb, array[]::text[], false, '', array['c-core']::text[], 1, null),
   ('c-journeyman', 'Journeyman skill', array['student']::text[], 0, 'signoff', '{"role":"mentor"}'::jsonb, array[]::text[], false, '', array[]::text[], 2, null),
-  ('c-hours', 'Needs 250 hours', array['mentor']::text[], 0, 'signoff', '{"role":"lead-mentor"}'::jsonb, array[]::text[], false, '', array[]::text[], null, 250);
+  ('c-hours', 'Needs 250 hours', array['mentor']::text[], 0, 'signoff', '{"role":"lead-mentor"}'::jsonb, array[]::text[], false, '', array[]::text[], null, 250),
+  ('c-chain-a', 'Internet safety (chain)', array['student']::text[], 0, 'signoff', '{"role":"mentor"}'::jsonb, array[]::text[], false, '', array[]::text[], null, null),
+  ('c-chain-b', 'GitHub linked (chain)', array['student']::text[], 0, 'auto', null, array['c-chain-a']::text[], false, '', array[]::text[], null, null),
+  ('c-chain-c', 'Git basics (chain)', array['student']::text[], 0, 'signoff', '{"role":"mentor"}'::jsonb, array['c-chain-b']::text[], false, '', array[]::text[], null, null);
 insert into public.skill_parts (item_id, id, name, sort_order, verify_by) values
   ('c-prog-sim', 'a', 'Breakpoints', 0, '{"role":"subteam-lead","tree":"programming"}'::jsonb),
   ('c-prog-sim', 'b', 'The sim', 1, '{"role":"lead-mentor"}'::jsonb);
@@ -101,7 +104,10 @@ insert into public.skill_status (person_id, item_id, status) values
   ('5e5e5e5e-0000-4000-8000-000000000004', 'c-glasses', 'complete'),
   ('5e5e5e5e-0000-4000-8000-000000000001', 'c-core-a', 'complete'),
   ('5e5e5e5e-0000-4000-8000-000000000001', 'c-core-b', 'complete'),
-  ('5e5e5e5e-0000-4000-8000-000000000002', 'c-glasses', 'complete');
+  ('5e5e5e5e-0000-4000-8000-000000000002', 'c-glasses', 'complete'),
+  ('5e5e5e5e-0000-4000-8000-000000000005', 'c-chain-b', 'complete'),
+  ('5e5e5e5e-0000-4000-8000-000000000001', 'c-chain-a', 'complete'),
+  ('5e5e5e5e-0000-4000-8000-000000000001', 'c-chain-b', 'complete');
 insert into auth.users (id, email, email_confirmed_at) values
   ('5f5f5f5f-0000-4000-8000-000000000001', 'lee@example.com', now()),
   ('5f5f5f5f-0000-4000-8000-000000000002', 'mia@example.com', now()),
@@ -460,6 +466,45 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"5f5f5f5f-0000-4000-8000-000000000010","role":"authenticated"}';
 select set_config('test.result', (select public.record_signoffs(item_id => 'c-hours', people => array['5e5e5e5e-0000-4000-8000-000000000015']::uuid[], result => 'passed', part => ''))::text, true);
 select is((current_setting('test.result')::jsonb ->> 'recorded')::int, 1, '50. enough all-time hours opens it');
+reset role;
+
+-- 51. lou → ana: c-prog-git, passed
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"5f5f5f5f-0000-4000-8000-000000000010","role":"authenticated"}';
+select set_config('test.result', (select public.record_signoffs(item_id => 'c-prog-git', people => array['5e5e5e5e-0000-4000-8000-000000000004']::uuid[], result => 'passed', part => ''))::text, true);
+select is((current_setting('test.result')::jsonb ->> 'recorded')::int, 1, '51. the lead mentor can pass a skill whose rule names others');
+reset role;
+
+-- 52. lou → ana: c-prog-sim (a), passed
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"5f5f5f5f-0000-4000-8000-000000000010","role":"authenticated"}';
+select set_config('test.result', (select public.record_signoffs(item_id => 'c-prog-sim', people => array['5e5e5e5e-0000-4000-8000-000000000004']::uuid[], result => 'passed', part => 'a'))::text, true);
+select is((current_setting('test.result')::jsonb ->> 'recorded')::int, 1, '52. the lead mentor can pass a part whose rule names others');
+reset role;
+
+-- 53. lou → ana: c-lathe, passed
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"5f5f5f5f-0000-4000-8000-000000000010","role":"authenticated"}';
+select throws_like('select public.record_signoffs(item_id => ''c-lathe'', people => array[''5e5e5e5e-0000-4000-8000-000000000004'']::uuid[], result => ''passed'', part => '''')', '%signoff refused (not-allowed)%', '53. a safety skill is passed only by the people its rule names, even by the lead mentor');
+reset role;
+
+-- 54. lou → ana: c-dues-receipt, passed
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"5f5f5f5f-0000-4000-8000-000000000010","role":"authenticated"}';
+select throws_like('select public.record_signoffs(item_id => ''c-dues-receipt'', people => array[''5e5e5e5e-0000-4000-8000-000000000004'']::uuid[], result => ''passed'', part => '''')', '%signoff refused (not-allowed)%', '54. a skill only the board signs stays with the board');
+reset role;
+
+-- 55. pat → ben: c-chain-c, passed
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"5f5f5f5f-0000-4000-8000-000000000008","role":"authenticated"}';
+select throws_like('select public.record_signoffs(item_id => ''c-chain-c'', people => array[''5e5e5e5e-0000-4000-8000-000000000005'']::uuid[], result => ''passed'', part => '''')', '%signoff refused (prereq)%', '55. a prerequisite counts only once its own prerequisites are done (Internet safety)');
+reset role;
+
+-- 56. pat → lee: c-chain-c, passed
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"5f5f5f5f-0000-4000-8000-000000000008","role":"authenticated"}';
+select set_config('test.result', (select public.record_signoffs(item_id => 'c-chain-c', people => array['5e5e5e5e-0000-4000-8000-000000000001']::uuid[], result => 'passed', part => ''))::text, true);
+select is((current_setting('test.result')::jsonb ->> 'recorded')::int, 1, '56. with the whole chain done, the skill is open');
 reset role;
 
 select * from finish();
