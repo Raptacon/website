@@ -26,6 +26,8 @@ test("every case names a known signer, people, item and outcome", () => {
     "unknown-item",
     "unknown-part",
     "part-required",
+    "prereq",
+    "override",
   ]);
   for (const c of data.cases) {
     assert.ok(data.people[c.signer], `unknown signer ${c.signer}`);

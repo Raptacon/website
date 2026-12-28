@@ -35,6 +35,25 @@ import Base from "../../layouts/Base.astro";
       <h2 id="result-h">Result</h2>
       <div class="segments" id="results"></div>
       <p class="hint" id="result-hint"></p>
+      <div id="override-step" hidden>
+        <label class="check" for="override">
+          <input id="override" type="checkbox" /> Pass people who haven't
+          finished the prerequisites (lead mentor)
+        </label>
+        <label
+          class="extra-label"
+          for="override-reason"
+          id="override-reason-label"
+          hidden
+        >
+          Why (recorded on the sign-off)
+          <textarea
+            id="override-reason"
+            maxlength="500"
+            placeholder="A transfer student who did this on their old team"
+          ></textarea>
+        </label>
+      </div>
     </section>
 
     <section class="step" aria-labelledby="people-h">
@@ -310,6 +329,22 @@ import Base from "../../layouts/Base.astro";
     gap: 0.6rem;
     margin-top: 0.6rem;
   }
+  .check {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    font-size: 0.9rem;
+  }
+  .extra-label {
+    display: grid;
+    gap: 0.25rem;
+    margin-top: 0.5rem;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  .extra-label[hidden] {
+    display: none;
+  }
   .extra label {
     display: grid;
     gap: 0.25rem;
@@ -417,6 +452,7 @@ import Base from "../../layouts/Base.astro";
   };
 
   let skills: SignoffSkill[] = [];
+  let canOverride = false;
   let people: SignoffPerson[] = [];
   const state = {
     skillId: "",
@@ -424,6 +460,8 @@ import Base from "../../layouts/Base.astro";
     result: "passed" as Result,
     picked: new Set<string>(),
     showDone: false,
+    // A lead mentor passing people without their prerequisites.
+    overriding: false,
     // A revoke asks once more before it's recorded.
     confirming: false,
   };
@@ -621,8 +659,8 @@ import Base from "../../layouts/Base.astro";
     );
     $("people").replaceChildren(
       ...shown.map((p) => {
-        const why = blockedReason(p);
-        const warn = prerequisiteWarning(p, state.result);
+        const why = blockedReason(p, state.result, state.overriding);
+        const warn = prerequisiteWarning(p, state.result, state.overriding);
         const picked = state.picked.has(p.id);
         const input = el("input", {
           type: "checkbox",
@@ -676,7 +714,8 @@ import Base from "../../layouts/Base.astro";
     }
     ($("select-all") as HTMLButtonElement).onclick = () => {
       shown.forEach((p) => {
-        if (!blockedReason(p)) state.picked.add(p.id);
+        if (!blockedReason(p, state.result, state.overriding))
+          state.picked.add(p.id);
       });
       render();
     };
@@ -689,6 +728,14 @@ import Base from "../../layouts/Base.astro";
       state.showDone = !state.showDone;
       render();
     };
+  }
+
+  function renderOverride() {
+    const show = canOverride && state.result === "passed";
+    $("override-step").hidden = !show;
+    if (!show) state.overriding = false;
+    ($("override") as HTMLInputElement).checked = state.overriding;
+    $("override-reason-label").hidden = !state.overriding;
   }
 
   function renderBar() {
@@ -707,8 +754,15 @@ import Base from "../../layouts/Base.astro";
         "This takes the skill back. They'll need to be signed off again.";
       return;
     }
+    const reasonMissing =
+      state.overriding &&
+      !($("override-reason") as HTMLTextAreaElement).value.trim();
+    if (reasonMissing) btn.disabled = true;
     const warned = people.filter(
-      (p) => state.picked.has(p.id) && prerequisiteWarning(p, state.result),
+      (p) =>
+        state.picked.has(p.id) &&
+        state.overriding &&
+        prerequisiteWarning(p, state.result, true),
     ).length;
     $("summary").textContent = !s
       ? "Choose a skill"
@@ -716,19 +770,31 @@ import Base from "../../layouts/Base.astro";
         ? "Choose a part"
         : !n
           ? "Tick who to sign off"
-          : warned
-            ? `${warned} missing a prerequisite (noted, not blocked)`
-            : s.name;
+          : reasonMissing
+            ? "Say why you're passing them anyway"
+            : warned
+              ? `Passing ${warned} without their prerequisites`
+              : s.name;
   }
 
   function render() {
     state.confirming = false;
     renderSkill();
     renderResults();
+    renderOverride();
     renderPeople();
     renderBar();
   }
 
+  $("override").addEventListener("change", (e) => {
+    state.overriding = (e.target as HTMLInputElement).checked;
+    if (!state.overriding)
+      people.forEach((p) => {
+        if (blockedReason(p, state.result)) state.picked.delete(p.id);
+      });
+    render();
+  });
+  $("override-reason").addEventListener("input", renderBar);
   $("skill-search").addEventListener("input", renderSkill);
   $("people-search").addEventListener("input", renderPeople);
 
@@ -758,6 +824,9 @@ import Base from "../../layouts/Base.astro";
       value: ($("value") as HTMLInputElement).value,
       note: ($("note") as HTMLTextAreaElement).value,
       evidence_url: ($("evidence") as HTMLInputElement).value,
+      override_reason: state.overriding
+        ? ($("override-reason") as HTMLTextAreaElement).value
+        : "",
     });
     if (error) {
       status.textContent = refusalText(error.message);
@@ -847,6 +916,7 @@ import Base from "../../layouts/Base.astro";
       return;
     }
     skills = (mine.skills ?? []) as SignoffSkill[];
+    canOverride = Boolean(mine.can_override);
     if (!skills.length) {
       status.textContent =
         "There are no skills you can sign off. Subteam leads, mentors and the safety captain can.";

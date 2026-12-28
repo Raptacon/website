@@ -46,7 +46,7 @@ reset role;
 -- Signed in but not linked: an empty, disabled list.
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "bbbbbbbb-0000-4000-8000-000000000009", "role": "authenticated"}';
-select is(public.my_signoff_skills(), '{"enabled": false, "skills": []}'::jsonb, 'unlinked: nothing to sign off');
+select is(public.my_signoff_skills(), '{"enabled": false, "can_override": false, "skills": []}'::jsonb, 'unlinked: nothing to sign off');
 reset role;
 
 -- Riley, a mentor.

@@ -28,6 +28,8 @@ export interface SignoffPerson {
   parts_done: number;
   parts_total: number;
   missing: string[];
+  // Usually-expected tier hours not reached; a warning, not a block.
+  hours_warning: string | null;
   own_child: boolean;
 }
 
@@ -69,16 +71,31 @@ export function visiblePeople(
   };
 }
 
-// Why someone can't be ticked, or "".
-export function blockedReason(p: SignoffPerson): string {
-  return p.own_child ? "Your child. Another mentor signs them off." : "";
+// Why someone can't be ticked, or "": their own child, or for a pass,
+// prerequisites they haven't finished (unless a lead mentor is passing them
+// anyway).
+export function blockedReason(
+  p: SignoffPerson,
+  result: Result = "passed",
+  overriding = false,
+): string {
+  if (p.own_child) return "Your child. Another mentor signs them off.";
+  if (result === "passed" && p.missing.length && !overriding)
+    return `Needs first: ${p.missing.join(", ")}`;
+  return "";
 }
 
-// The missing prerequisites worth warning about for a pass.
-export function prerequisiteWarning(p: SignoffPerson, result: Result): string {
-  return result === "passed" && p.missing.length
-    ? `Not yet complete: ${p.missing.join(", ")}`
-    : "";
+// What to note on someone's row for a pass: the prerequisites a lead mentor
+// is passing them without, or a tier hours warning.
+export function prerequisiteWarning(
+  p: SignoffPerson,
+  result: Result,
+  overriding = false,
+): string {
+  if (result !== "passed") return "";
+  if (overriding && p.missing.length)
+    return `Passing without: ${p.missing.join(", ")}`;
+  return p.hours_warning ?? "";
 }
 
 export function submitLabel(result: Result, count: number): string {

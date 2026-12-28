@@ -1,5 +1,5 @@
 {
-  "about": "Skill sign-off cases shared by the portal (record_signoffs, pgTAP) and the onboarding system (evaluateSignoff_, Jest), so both apply the same rules (onboarding ADR 0008). Invented people only. scripts/signoff-cases.mjs turns this file into supabase/tests/database/signoff_cases.test.sql; edit this file, then run `npm run signoff-cases`.",
+  "about": "Skill sign-off cases shared by the portal (record_signoffs, pgTAP) and the onboarding system (evaluateSignoff_, Jest), so both apply the same rules (onboarding ADR 0008). Invented people only. \"complete\" is the roster's status; \"ever\" is passed in an earlier season only; \"hours\" are all-time check-in hours. scripts/signoff-cases.mjs turns this file into supabase/tests/database/signoff_cases.test.sql; edit this file, then run `npm run signoff-cases`.",
   "people": {
     "lee": {
       "name": "Lee Hart",
@@ -79,6 +79,14 @@
       "name": "Ida Shaw",
       "memberships": ["mentor"],
       "roles": ["ccsd-volunteer"]
+    },
+    "omar": {
+      "name": "Omar Vance",
+      "memberships": ["student"]
+    },
+    "rae": {
+      "name": "Rae Diaz",
+      "memberships": ["student"]
     }
   },
   "roles": {
@@ -262,11 +270,82 @@
       "by": {
         "role": "ccsd-volunteer"
       }
+    },
+    "c-choose": {
+      "name": "Choose your track",
+      "roles": ["student"],
+      "method": "signoff",
+      "by": {
+        "role": "mentor"
+      }
+    },
+    "c-mfg-tool": {
+      "name": "Drill press (manufacturing)",
+      "tree": "c-mfg",
+      "roles": ["student"],
+      "method": "signoff",
+      "by": {
+        "role": "mentor"
+      }
+    },
+    "c-core-a": {
+      "name": "Core A",
+      "trees": ["c-core"],
+      "tier": 1,
+      "roles": ["student"],
+      "method": "signoff",
+      "by": {
+        "role": "mentor"
+      }
+    },
+    "c-core-b": {
+      "name": "Core B",
+      "trees": ["c-core"],
+      "tier": 1,
+      "roles": ["student"],
+      "method": "signoff",
+      "by": {
+        "role": "mentor"
+      }
+    },
+    "c-journeyman": {
+      "name": "Journeyman skill",
+      "tier": 2,
+      "roles": ["student"],
+      "method": "signoff",
+      "by": {
+        "role": "mentor"
+      }
+    },
+    "c-hours": {
+      "name": "Needs 250 hours",
+      "roles": ["mentor"],
+      "method": "signoff",
+      "requires_hours": 250,
+      "by": {
+        "role": "lead-mentor"
+      }
     }
   },
   "complete": [
     {
       "person": "ben",
+      "item": "c-glasses"
+    },
+    {
+      "person": "ana",
+      "item": "c-glasses"
+    },
+    {
+      "person": "lee",
+      "item": "c-core-a"
+    },
+    {
+      "person": "lee",
+      "item": "c-core-b"
+    },
+    {
+      "person": "mia",
       "item": "c-glasses"
     }
   ],
@@ -274,10 +353,9 @@
     {
       "signer": "pat",
       "item": "c-prog-git",
-      "people": ["ana"],
-      "expect": "ok",
-      "note_has": "c-glasses",
-      "why": "a programming mentor passes a student; the missing prerequisite is noted"
+      "people": ["omar"],
+      "expect": "prereq",
+      "why": "a pass needs its prerequisites (Your safety glasses)"
     },
     {
       "signer": "pat",
@@ -570,6 +648,94 @@
       "people": ["ana"],
       "expect": "not-allowed",
       "why": "a condition like ccsd-volunteer isn't a sign-off role"
+    },
+    {
+      "signer": "pat",
+      "item": "c-prog-git",
+      "people": ["omar"],
+      "result": "not_yet",
+      "expect": "ok",
+      "why": "\"Not yet\" is allowed without prerequisites"
+    },
+    {
+      "signer": "lou",
+      "item": "c-hours",
+      "people": ["pat"],
+      "override": "Transfer student; did this on their old team",
+      "expect": "ok",
+      "note_has": "Override",
+      "why": "a lead mentor can pass anyway, with a reason"
+    },
+    {
+      "signer": "pat",
+      "item": "c-prog-git",
+      "people": ["omar"],
+      "override": "I think they know it",
+      "expect": "override",
+      "why": "only a lead mentor can override"
+    },
+    {
+      "signer": "pat",
+      "item": "c-mfg-tool",
+      "people": ["ana"],
+      "expect": "prereq",
+      "why": "the home tree's prerequisites count (Choose your track)"
+    },
+    {
+      "signer": "pat",
+      "item": "c-mfg-tool",
+      "people": ["rae"],
+      "expect": "ok",
+      "why": "a prerequisite passed in an earlier season still counts"
+    },
+    {
+      "signer": "pat",
+      "item": "c-journeyman",
+      "people": ["ana"],
+      "expect": "prereq",
+      "why": "a tier 2 skill needs every core-knowledge item"
+    },
+    {
+      "signer": "pat",
+      "item": "c-journeyman",
+      "people": ["lee"],
+      "expect": "ok",
+      "why": "with the core-knowledge items done, tier 2 is open"
+    },
+    {
+      "signer": "lou",
+      "item": "c-hours",
+      "people": ["pat"],
+      "expect": "prereq",
+      "why": "an hours prerequisite counts all-time hours"
+    },
+    {
+      "signer": "lou",
+      "item": "c-hours",
+      "people": ["ida"],
+      "expect": "ok",
+      "why": "enough all-time hours opens it"
+    }
+  ],
+  "trees": {
+    "c-mfg": {
+      "requires": ["c-choose"]
+    }
+  },
+  "tiers": [
+    {
+      "id": 2,
+      "requires_trees": ["c-core"]
+    }
+  ],
+  "hours": {
+    "ida": 300,
+    "pat": 40
+  },
+  "ever": [
+    {
+      "person": "rae",
+      "item": "c-choose"
     }
   ]
 }

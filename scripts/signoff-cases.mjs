@@ -87,7 +87,7 @@ export function buildSql(data) {
 
   const items = Object.entries(data.items);
   out(
-    "insert into public.skill_items (id, name, roles, parts, verify_method, verify_by, requires, safety) values",
+    "insert into public.skill_items (id, name, roles, parts, verify_method, verify_by, requires, safety, tree_id, trees, tier, requires_hours) values",
   );
   out(
     items
@@ -95,7 +95,9 @@ export function buildSql(data) {
         ([id, it]) =>
           `  (${q(id)}, ${q(it.name)}, array[${(it.roles || []).map(q).join(", ")}]::text[], ${(it.parts || []).length}, ` +
           `${q(it.method)}, ${it.by ? json(it.by) + "::jsonb" : "null"}, ` +
-          `array[${(it.requires || []).map(q).join(", ")}]::text[], ${it.safety === true})`,
+          `array[${(it.requires || []).map(q).join(", ")}]::text[], ${it.safety === true}, ` +
+          `${q(it.tree || "")}, array[${(it.trees || []).map(q).join(", ")}]::text[], ` +
+          `${it.tier ?? "null"}, ${it.requires_hours ?? "null"})`,
       )
       .join(",\n") + ";",
   );
@@ -110,6 +112,49 @@ export function buildSql(data) {
       "insert into public.skill_parts (item_id, id, name, sort_order, verify_by) values",
     );
     out(parts.join(",\n") + ";");
+  }
+  const trees = Object.entries(data.trees || {});
+  if (trees.length) {
+    out("insert into private.skill_trees (id, requires, tier_hours) values");
+    out(
+      trees
+        .map(
+          ([id, t]) =>
+            `  (${q(id)}, array[${(t.requires || []).map(q).join(", ")}]::text[], ${json(t.tier_hours || {})}::jsonb)`,
+        )
+        .join(",\n") + ";",
+    );
+  }
+  if ((data.tiers || []).length) {
+    out(
+      "insert into private.skill_tiers (id, requires_trees, min_hours) values",
+    );
+    out(
+      data.tiers
+        .map(
+          (t) =>
+            `  (${t.id}, array[${(t.requires_trees || []).map(q).join(", ")}]::text[], ${t.min_hours ?? "null"})`,
+        )
+        .join(",\n") + ";",
+    );
+  }
+  const hours = Object.entries(data.hours || {});
+  if (hours.length) {
+    out(
+      "insert into public.person_hours (person_id, season_hours, all_time_hours) values",
+    );
+    out(
+      hours.map(([k, h]) => `  (${q(personId(k))}, ${h}, ${h})`).join(",\n") +
+        ";",
+    );
+  }
+  if ((data.ever || []).length) {
+    out("insert into private.skill_ever (person_id, item_id) values");
+    out(
+      data.ever
+        .map((e) => `  (${q(personId(e.person))}, ${q(e.item)})`)
+        .join(",\n") + ";",
+    );
   }
   out(
     "insert into private.skill_catalog (only_row, season, version) values (true, '2026-27', 'cases')",
@@ -143,7 +188,9 @@ export function buildSql(data) {
     const call =
       `public.record_signoffs(item_id => ${q(c.item)}, ` +
       `people => array[${c.people.map((p) => q(personId(p))).join(", ")}]::uuid[], ` +
-      `result => ${q(c.result || "passed")}, part => ${q(c.part || "")})`;
+      `result => ${q(c.result || "passed")}, part => ${q(c.part || "")}` +
+      (c.override ? `, override_reason => ${q(c.override)}` : "") +
+      ")";
     out();
     out(
       `-- ${n}. ${c.signer} → ${c.people.join(", ")}: ${c.item}${c.part ? " (" + c.part + ")" : ""}, ${c.result || "passed"}`,
@@ -164,7 +211,7 @@ export function buildSql(data) {
         out(
           c.note_has === ""
             ? `select is(${note}, '', ${q(`${n}. no note`)});`
-            : `select ok(${note} like ${q("%Not yet complete: %" + c.note_has + "%")}, ${q(`${n}. notes ${c.note_has}`)});`,
+            : `select ok(${note} like ${q("%" + c.note_has + "%")}, ${q(`${n}. notes ${c.note_has}`)});`,
         );
       }
     } else {
