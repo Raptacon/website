@@ -290,6 +290,7 @@ import Base from "../../layouts/Base.astro";
   const yppNotice = document.getElementById("ypp")!;
   const signoffLink = document.getElementById("signoff-link")!;
   const readyCard = document.getElementById("ready")!;
+  const SHOW_READY = false;
   const readyList = document.getElementById("ready-list")!;
 
   // The skill tree's sign-off links (#signoff-<skill id>) open the sign-off
@@ -784,7 +785,9 @@ import Base from "../../layouts/Base.astro";
       if (renderId !== renderCount) return;
       const canSignOff = Boolean(data?.enabled && data.skills?.length);
       signoffLink.hidden = !canSignOff;
-      if (!canSignOff) return;
+      // "Ready for you to sign off" stays hidden until readiness counts tree
+      // prerequisites and tiers; today it lists nearly everyone.
+      if (!canSignOff || !SHOW_READY) return;
       // Skills with people ready for them, most ready first.
       const { data: ready } = await supabase.rpc("signoff_ready");
       if (renderId !== renderCount) return;
