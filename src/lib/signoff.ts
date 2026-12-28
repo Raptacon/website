@@ -15,6 +15,8 @@ export interface SignoffSkill {
   id: string;
   name: string;
   tree_name: string;
+  // From the skill tree: what it is and how it's checked.
+  description: string;
   safety: boolean;
   can_pass: boolean;
   can_revoke: boolean;
@@ -137,4 +139,53 @@ export function skillIdFromHash(hash: string): string | null {
   }
   const m = decoded.match(/^#(?:signoff-)?([a-z0-9][a-z0-9-]*)$/);
   return m ? m[1] : null;
+}
+
+// The skill tree's page for a skill: its description, how to learn it and who
+// signs it off.
+export const SKILL_TREE_PATH = "https://skills.raptacon.com/path.html";
+
+export function skillTreeUrl(id: string): string {
+  return `${SKILL_TREE_PATH}#${encodeURIComponent(id)}`;
+}
+
+// A short line from a description: its first sentence, cut at a word with
+// "…" when longer than max characters.
+export function summary(text: string, max = 140): string {
+  const t = text.trim().replace(/\s+/g, " ");
+  const end = t.search(/[.!?](\s|$)/);
+  const first = end === -1 ? t : t.slice(0, end + 1);
+  if (first.length <= max) return first;
+  const cut = first.slice(0, max - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > max / 2 ? cut.slice(0, space) : cut).replace(/[\s,;:]+$/, "")}…`;
+}
+
+// Names for a list line: the first few, then "+N more".
+export function namesPreview(names: string[], shown = 4): string {
+  if (names.length <= shown) return names.join(", ");
+  return `${names.slice(0, shown).join(", ")} +${names.length - shown} more`;
+}
+
+// A skill on "Ready for you to sign off" (signoff_ready).
+export interface ReadySkill {
+  id: string;
+  name: string;
+  tree_name: string;
+  description: string;
+  // No prerequisites: everyone it's for is ready.
+  open_to_all: boolean;
+  people: { id: string; name: string }[];
+}
+
+// Ready skills in two groups: ones people reached by finishing prerequisites,
+// and ones open to everyone (good for one group session).
+export function splitReady(skills: ReadySkill[]): {
+  earned: ReadySkill[];
+  open: ReadySkill[];
+} {
+  return {
+    earned: skills.filter((s) => !s.open_to_all),
+    open: skills.filter((s) => s.open_to_all),
+  };
 }

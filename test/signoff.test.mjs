@@ -4,10 +4,14 @@ import {
   allowedResults,
   blockedReason,
   doneHeading,
+  namesPreview,
   prerequisiteWarning,
   refusalText,
   skillIdFromHash,
+  skillTreeUrl,
+  splitReady,
   submitLabel,
+  summary,
   visiblePeople,
 } from "../src/lib/signoff.ts";
 
@@ -132,4 +136,63 @@ test("a link names a skill, with or without signoff-", () => {
   assert.equal(skillIdFromHash("#<script>"), null);
   assert.equal(skillIdFromHash(""), null);
   assert.equal(skillIdFromHash("#%E0"), null);
+});
+
+test("skillTreeUrl: the skill's stop on the skill tree's path", () => {
+  assert.equal(
+    skillTreeUrl("base-culture"),
+    "https://skills.raptacon.com/path.html#base-culture",
+  );
+});
+
+test("summary: the first sentence, cut at a word when long", () => {
+  assert.equal(
+    summary("Clone and push.  Then open a pull request."),
+    "Clone and push.",
+  );
+  assert.equal(summary("  No full stop here "), "No full stop here");
+  assert.equal(summary(""), "");
+  assert.equal(
+    summary(
+      "Kindness and respect; tidy tools; ask a mentor before you leave.",
+      30,
+    ),
+    "Kindness and respect; tidy…",
+  );
+  assert.equal(
+    summary("Version 2.0 of the rules.", 140),
+    "Version 2.0 of the rules.",
+  );
+});
+
+test("namesPreview: the first few, then how many more", () => {
+  assert.equal(namesPreview(["Ana", "Ben"]), "Ana, Ben");
+  assert.equal(
+    namesPreview(["Ana", "Ben", "Cy", "Di", "Eli", "Fay"]),
+    "Ana, Ben, Cy, Di +2 more",
+  );
+});
+
+test("splitReady: reached through prerequisites, and open to everyone", () => {
+  const s = (id, open_to_all) => ({
+    id,
+    name: id,
+    tree_name: "T",
+    description: "",
+    open_to_all,
+    people: [],
+  });
+  const { earned, open } = splitReady([
+    s("a", false),
+    s("b", true),
+    s("c", false),
+  ]);
+  assert.deepEqual(
+    earned.map((x) => x.id),
+    ["a", "c"],
+  );
+  assert.deepEqual(
+    open.map((x) => x.id),
+    ["b"],
+  );
 });
