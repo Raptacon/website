@@ -3,7 +3,7 @@
 -- everything rolls back at the end.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(11);
+select plan(12);
 
 insert into auth.users (id, email, email_confirmed_at) values
   ('bbbbbbbb-0000-4000-8000-000000000001', 'avery@school.test', now()),
@@ -13,7 +13,9 @@ insert into public.account_links (auth_user_id, person_id) values
 insert into public.skill_items (id, name, roles, verify_method, verify_by) values
   ('t-self', 'Join the team Discord', array['student', 'mentor'], 'self', null),
   ('t-self-mentors', 'CCSD annual training', array['ccsd-volunteer'], 'self', null),
-  ('t-signoff', 'Git basics', array['student'], 'signoff', '{"role": "mentor"}');
+  ('t-signoff', 'Git basics', array['student'], 'signoff', '{"role": "mentor"}'),
+  ('t-self-gated', 'Needs Git basics first', array['student'], 'self', null);
+update public.skill_items set requires = array['t-signoff'] where id = 't-self-gated';
 insert into private.skill_catalog (only_row, season, version) values (true, '2026-27', 'test')
 on conflict (only_row) do update set season = excluded.season, version = excluded.version;
 
@@ -38,6 +40,7 @@ select results_eq(
   'recorded with themselves as signer, note trimmed, undo as a revoke'
 );
 select throws_like($$select public.record_self_report('t-signoff', true)$$, '%signoff refused (not-self)%', 'a signed-off skill can''t be self-reported');
+select throws_like($$select public.record_self_report('t-self-gated', true)$$, '%signoff refused (prereq)%', 'a self-report needs its prerequisites too');
 select throws_like($$select public.record_self_report('t-self-mentors', true)$$, '%signoff refused (not-for-role)%', 'an item not for them is refused');
 select throws_like($$select public.record_self_report('t-nope', true)$$, '%signoff refused (unknown-item)%', 'an unknown item is refused');
 select throws_like($$select public.record_self_report('t-self', true, repeat('x', 501))$$, '%signoff refused (input)%', 'a long note is refused');

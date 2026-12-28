@@ -28,6 +28,7 @@ const person = (name, extra = {}) => ({
   parts_done: 0,
   parts_total: 0,
   missing: [],
+  hours_warning: null,
   own_child: false,
   ...extra,
 });
@@ -86,18 +87,25 @@ test("people: done hidden until asked; revoke lists only people with it", () => 
   ]);
 });
 
-test("a child of the signer can't be ticked; missing prerequisites warn on a pass", () => {
+test("a child of the signer can't be ticked; missing prerequisites block a pass", () => {
   assert.match(
     blockedReason(person("Jordan Hale", { own_child: true })),
     /Your child/,
   );
   assert.equal(blockedReason(person("Ana Diaz")), "");
   const p = person("Ana Diaz", { missing: ["Python basics"] });
+  assert.equal(blockedReason(p, "passed"), "Needs first: Python basics");
+  assert.equal(blockedReason(p, "not_yet"), "");
+  assert.equal(blockedReason(p, "passed", true), "");
   assert.equal(
-    prerequisiteWarning(p, "passed"),
-    "Not yet complete: Python basics",
+    prerequisiteWarning(p, "passed", true),
+    "Passing without: Python basics",
   );
   assert.equal(prerequisiteWarning(p, "not_yet"), "");
+  const late = person("Ben Cole", {
+    hours_warning: "Usually 60 check-in hours by this tier (has 20)",
+  });
+  assert.match(prerequisiteWarning(late, "passed"), /Usually 60/);
 });
 
 test("labels read naturally", () => {

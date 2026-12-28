@@ -2,7 +2,7 @@
 -- Don't edit: change the JSON and run `npm run signoff-cases`.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(43);
+select plan(52);
 
 insert into public.people (id, roster_key, display_name, status) values
   ('5e5e5e5e-0000-4000-8000-000000000001', 'case:lee', 'Lee Hart', 'active'),
@@ -19,7 +19,9 @@ insert into public.people (id, roster_key, display_name, status) values
   ('5e5e5e5e-0000-4000-8000-000000000012', 'case:cam', 'Cam Diaz', 'active'),
   ('5e5e5e5e-0000-4000-8000-000000000013', 'case:val', 'Val Ng', 'active'),
   ('5e5e5e5e-0000-4000-8000-000000000014', 'case:bo', 'Bo Tran', 'active'),
-  ('5e5e5e5e-0000-4000-8000-000000000015', 'case:ida', 'Ida Shaw', 'active');
+  ('5e5e5e5e-0000-4000-8000-000000000015', 'case:ida', 'Ida Shaw', 'active'),
+  ('5e5e5e5e-0000-4000-8000-000000000016', 'case:omar', 'Omar Vance', 'active'),
+  ('5e5e5e5e-0000-4000-8000-000000000017', 'case:rae', 'Rae Diaz', 'active');
 insert into public.memberships (person_id, kind, student_id) values
   ('5e5e5e5e-0000-4000-8000-000000000001', 'student', null),
   ('5e5e5e5e-0000-4000-8000-000000000002', 'student', null),
@@ -36,7 +38,9 @@ insert into public.memberships (person_id, kind, student_id) values
   ('5e5e5e5e-0000-4000-8000-000000000012', 'parent', '5e5e5e5e-0000-4000-8000-000000000004'),
   ('5e5e5e5e-0000-4000-8000-000000000013', 'volunteer', null),
   ('5e5e5e5e-0000-4000-8000-000000000014', 'volunteer', null),
-  ('5e5e5e5e-0000-4000-8000-000000000015', 'mentor', null);
+  ('5e5e5e5e-0000-4000-8000-000000000015', 'mentor', null),
+  ('5e5e5e5e-0000-4000-8000-000000000016', 'student', null),
+  ('5e5e5e5e-0000-4000-8000-000000000017', 'student', null);
 insert into public.roles (id, name, category, role, tree) values
   ('subteam-lead:programming', 'subteam-lead:programming', 'lead', 'subteam-lead', 'programming'),
   ('subteam-mentor:programming', 'subteam-mentor:programming', 'subteam-mentor', 'subteam-mentor', 'programming'),
@@ -57,28 +61,47 @@ insert into public.role_holders (person_id, role_id) values
   ('5e5e5e5e-0000-4000-8000-000000000011', 'subteam-mentor:programming'),
   ('5e5e5e5e-0000-4000-8000-000000000014', 'board-treasurer'),
   ('5e5e5e5e-0000-4000-8000-000000000015', 'ccsd-volunteer');
-insert into public.skill_items (id, name, roles, parts, verify_method, verify_by, requires, safety) values
-  ('c-glasses', 'Your safety glasses', array['student']::text[], 0, 'signoff', '{"role":"mentor"}'::jsonb, array[]::text[], true),
-  ('c-prog-git', 'Git basics', array['student', 'mentor']::text[], 0, 'signoff', '{"any_of":[{"role":"subteam-lead","tree":"programming"},{"role":"subteam-mentor","tree":"programming"}]}'::jsonb, array['c-glasses']::text[], false),
-  ('c-elec-crimp', 'Crimp 1', array['student']::text[], 0, 'signoff', '{"any_of":[{"role":"subteam-mentor","tree":"electronics"},{"role":"lead-mentor"}]}'::jsonb, array[]::text[], false),
-  ('c-prog-sim', 'Debugging and the robot sim', array['student']::text[], 2, 'signoff', null, array[]::text[], false),
-  ('c-lathe', 'Lathe', array['student']::text[], 0, 'signoff', '{"role":"subteam-mentor","tree":"manufacturing"}'::jsonb, array[]::text[], true),
-  ('c-mentor-only', 'Mentor orientation', array['mentor']::text[], 0, 'signoff', '{"role":"lead-mentor"}'::jsonb, array[]::text[], false),
-  ('c-parent-meeting', 'Parent meeting', array['parent']::text[], 0, 'signoff', '{"role":"lead-mentor"}'::jsonb, array[]::text[], false),
-  ('c-dues-receipt', 'Dues receipt', array['student']::text[], 0, 'signoff', '{"role":"board-treasurer"}'::jsonb, array[]::text[], false),
-  ('c-odd-rule', 'Rule the portal doesn''t know', array['student']::text[], 0, 'signoff', '{"person":"@someone"}'::jsonb, array[]::text[], false),
-  ('c-handbook', 'Read and sign the team handbook', array['student', 'parent', 'mentor', 'volunteer']::text[], 0, 'signature', null, array[]::text[], false),
-  ('c-ccsd-forms', 'CCSD volunteer forms', array['ccsd-volunteer']::text[], 0, 'signoff', '{"role":"lead-mentor"}'::jsonb, array[]::text[], false),
-  ('c-student-rule', 'Rule naming students', array['student']::text[], 0, 'signoff', '{"role":"student"}'::jsonb, array[]::text[], false),
-  ('c-volunteer-rule', 'Rule naming volunteers', array['student']::text[], 0, 'signoff', '{"role":"volunteer"}'::jsonb, array[]::text[], false),
-  ('c-condition-rule', 'Rule naming a condition', array['student']::text[], 0, 'signoff', '{"role":"ccsd-volunteer"}'::jsonb, array[]::text[], false);
+insert into public.skill_items (id, name, roles, parts, verify_method, verify_by, requires, safety, tree_id, trees, tier, requires_hours) values
+  ('c-glasses', 'Your safety glasses', array['student']::text[], 0, 'signoff', '{"role":"mentor"}'::jsonb, array[]::text[], true, '', array[]::text[], null, null),
+  ('c-prog-git', 'Git basics', array['student', 'mentor']::text[], 0, 'signoff', '{"any_of":[{"role":"subteam-lead","tree":"programming"},{"role":"subteam-mentor","tree":"programming"}]}'::jsonb, array['c-glasses']::text[], false, '', array[]::text[], null, null),
+  ('c-elec-crimp', 'Crimp 1', array['student']::text[], 0, 'signoff', '{"any_of":[{"role":"subteam-mentor","tree":"electronics"},{"role":"lead-mentor"}]}'::jsonb, array[]::text[], false, '', array[]::text[], null, null),
+  ('c-prog-sim', 'Debugging and the robot sim', array['student']::text[], 2, 'signoff', null, array[]::text[], false, '', array[]::text[], null, null),
+  ('c-lathe', 'Lathe', array['student']::text[], 0, 'signoff', '{"role":"subteam-mentor","tree":"manufacturing"}'::jsonb, array[]::text[], true, '', array[]::text[], null, null),
+  ('c-mentor-only', 'Mentor orientation', array['mentor']::text[], 0, 'signoff', '{"role":"lead-mentor"}'::jsonb, array[]::text[], false, '', array[]::text[], null, null),
+  ('c-parent-meeting', 'Parent meeting', array['parent']::text[], 0, 'signoff', '{"role":"lead-mentor"}'::jsonb, array[]::text[], false, '', array[]::text[], null, null),
+  ('c-dues-receipt', 'Dues receipt', array['student']::text[], 0, 'signoff', '{"role":"board-treasurer"}'::jsonb, array[]::text[], false, '', array[]::text[], null, null),
+  ('c-odd-rule', 'Rule the portal doesn''t know', array['student']::text[], 0, 'signoff', '{"person":"@someone"}'::jsonb, array[]::text[], false, '', array[]::text[], null, null),
+  ('c-handbook', 'Read and sign the team handbook', array['student', 'parent', 'mentor', 'volunteer']::text[], 0, 'signature', null, array[]::text[], false, '', array[]::text[], null, null),
+  ('c-ccsd-forms', 'CCSD volunteer forms', array['ccsd-volunteer']::text[], 0, 'signoff', '{"role":"lead-mentor"}'::jsonb, array[]::text[], false, '', array[]::text[], null, null),
+  ('c-student-rule', 'Rule naming students', array['student']::text[], 0, 'signoff', '{"role":"student"}'::jsonb, array[]::text[], false, '', array[]::text[], null, null),
+  ('c-volunteer-rule', 'Rule naming volunteers', array['student']::text[], 0, 'signoff', '{"role":"volunteer"}'::jsonb, array[]::text[], false, '', array[]::text[], null, null),
+  ('c-condition-rule', 'Rule naming a condition', array['student']::text[], 0, 'signoff', '{"role":"ccsd-volunteer"}'::jsonb, array[]::text[], false, '', array[]::text[], null, null),
+  ('c-choose', 'Choose your track', array['student']::text[], 0, 'signoff', '{"role":"mentor"}'::jsonb, array[]::text[], false, '', array[]::text[], null, null),
+  ('c-mfg-tool', 'Drill press (manufacturing)', array['student']::text[], 0, 'signoff', '{"role":"mentor"}'::jsonb, array[]::text[], false, 'c-mfg', array[]::text[], null, null),
+  ('c-core-a', 'Core A', array['student']::text[], 0, 'signoff', '{"role":"mentor"}'::jsonb, array[]::text[], false, '', array['c-core']::text[], 1, null),
+  ('c-core-b', 'Core B', array['student']::text[], 0, 'signoff', '{"role":"mentor"}'::jsonb, array[]::text[], false, '', array['c-core']::text[], 1, null),
+  ('c-journeyman', 'Journeyman skill', array['student']::text[], 0, 'signoff', '{"role":"mentor"}'::jsonb, array[]::text[], false, '', array[]::text[], 2, null),
+  ('c-hours', 'Needs 250 hours', array['mentor']::text[], 0, 'signoff', '{"role":"lead-mentor"}'::jsonb, array[]::text[], false, '', array[]::text[], null, 250);
 insert into public.skill_parts (item_id, id, name, sort_order, verify_by) values
   ('c-prog-sim', 'a', 'Breakpoints', 0, '{"role":"subteam-lead","tree":"programming"}'::jsonb),
   ('c-prog-sim', 'b', 'The sim', 1, '{"role":"lead-mentor"}'::jsonb);
+insert into private.skill_trees (id, requires, tier_hours) values
+  ('c-mfg', array['c-choose']::text[], '{}'::jsonb);
+insert into private.skill_tiers (id, requires_trees, min_hours) values
+  (2, array['c-core']::text[], null);
+insert into public.person_hours (person_id, season_hours, all_time_hours) values
+  ('5e5e5e5e-0000-4000-8000-000000000015', 300, 300),
+  ('5e5e5e5e-0000-4000-8000-000000000008', 40, 40);
+insert into private.skill_ever (person_id, item_id) values
+  ('5e5e5e5e-0000-4000-8000-000000000017', 'c-choose');
 insert into private.skill_catalog (only_row, season, version) values (true, '2026-27', 'cases')
 on conflict (only_row) do update set season = excluded.season, version = excluded.version;
 insert into public.skill_status (person_id, item_id, status) values
-  ('5e5e5e5e-0000-4000-8000-000000000005', 'c-glasses', 'complete');
+  ('5e5e5e5e-0000-4000-8000-000000000005', 'c-glasses', 'complete'),
+  ('5e5e5e5e-0000-4000-8000-000000000004', 'c-glasses', 'complete'),
+  ('5e5e5e5e-0000-4000-8000-000000000001', 'c-core-a', 'complete'),
+  ('5e5e5e5e-0000-4000-8000-000000000001', 'c-core-b', 'complete'),
+  ('5e5e5e5e-0000-4000-8000-000000000002', 'c-glasses', 'complete');
 insert into auth.users (id, email, email_confirmed_at) values
   ('5f5f5f5f-0000-4000-8000-000000000001', 'lee@example.com', now()),
   ('5f5f5f5f-0000-4000-8000-000000000002', 'mia@example.com', now()),
@@ -94,7 +117,9 @@ insert into auth.users (id, email, email_confirmed_at) values
   ('5f5f5f5f-0000-4000-8000-000000000012', 'cam@example.com', now()),
   ('5f5f5f5f-0000-4000-8000-000000000013', 'val@example.com', now()),
   ('5f5f5f5f-0000-4000-8000-000000000014', 'bo@example.com', now()),
-  ('5f5f5f5f-0000-4000-8000-000000000015', 'ida@example.com', now());
+  ('5f5f5f5f-0000-4000-8000-000000000015', 'ida@example.com', now()),
+  ('5f5f5f5f-0000-4000-8000-000000000016', 'omar@example.com', now()),
+  ('5f5f5f5f-0000-4000-8000-000000000017', 'rae@example.com', now());
 insert into public.account_links (auth_user_id, person_id) values
   ('5f5f5f5f-0000-4000-8000-000000000001', '5e5e5e5e-0000-4000-8000-000000000001'),
   ('5f5f5f5f-0000-4000-8000-000000000002', '5e5e5e5e-0000-4000-8000-000000000002'),
@@ -110,14 +135,14 @@ insert into public.account_links (auth_user_id, person_id) values
   ('5f5f5f5f-0000-4000-8000-000000000012', '5e5e5e5e-0000-4000-8000-000000000012'),
   ('5f5f5f5f-0000-4000-8000-000000000013', '5e5e5e5e-0000-4000-8000-000000000013'),
   ('5f5f5f5f-0000-4000-8000-000000000014', '5e5e5e5e-0000-4000-8000-000000000014'),
-  ('5f5f5f5f-0000-4000-8000-000000000015', '5e5e5e5e-0000-4000-8000-000000000015');
+  ('5f5f5f5f-0000-4000-8000-000000000015', '5e5e5e5e-0000-4000-8000-000000000015'),
+  ('5f5f5f5f-0000-4000-8000-000000000016', '5e5e5e5e-0000-4000-8000-000000000016'),
+  ('5f5f5f5f-0000-4000-8000-000000000017', '5e5e5e5e-0000-4000-8000-000000000017');
 
--- 1. pat → ana: c-prog-git, passed
+-- 1. pat → omar: c-prog-git, passed
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"5f5f5f5f-0000-4000-8000-000000000008","role":"authenticated"}';
-select set_config('test.result', (select public.record_signoffs(item_id => 'c-prog-git', people => array['5e5e5e5e-0000-4000-8000-000000000004']::uuid[], result => 'passed', part => ''))::text, true);
-select is((current_setting('test.result')::jsonb ->> 'recorded')::int, 1, '1. a programming mentor passes a student; the missing prerequisite is noted');
-select ok((select note from public.skill_signoffs where id = (current_setting('test.result')::jsonb -> 'ids' ->> 0)::uuid) like '%Not yet complete: %c-glasses%', '1. notes c-glasses');
+select throws_like('select public.record_signoffs(item_id => ''c-prog-git'', people => array[''5e5e5e5e-0000-4000-8000-000000000016'']::uuid[], result => ''passed'', part => '''')', '%signoff refused (prereq)%', '1. a pass needs its prerequisites (Your safety glasses)');
 reset role;
 
 -- 2. pat → ben: c-prog-git, passed
@@ -375,6 +400,66 @@ reset role;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"5f5f5f5f-0000-4000-8000-000000000015","role":"authenticated"}';
 select throws_like('select public.record_signoffs(item_id => ''c-condition-rule'', people => array[''5e5e5e5e-0000-4000-8000-000000000004'']::uuid[], result => ''passed'', part => '''')', '%signoff refused (not-allowed)%', '41. a condition like ccsd-volunteer isn''t a sign-off role');
+reset role;
+
+-- 42. pat → omar: c-prog-git, not_yet
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"5f5f5f5f-0000-4000-8000-000000000008","role":"authenticated"}';
+select set_config('test.result', (select public.record_signoffs(item_id => 'c-prog-git', people => array['5e5e5e5e-0000-4000-8000-000000000016']::uuid[], result => 'not_yet', part => ''))::text, true);
+select is((current_setting('test.result')::jsonb ->> 'recorded')::int, 1, '42. "Not yet" is allowed without prerequisites');
+reset role;
+
+-- 43. lou → pat: c-hours, passed
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"5f5f5f5f-0000-4000-8000-000000000010","role":"authenticated"}';
+select set_config('test.result', (select public.record_signoffs(item_id => 'c-hours', people => array['5e5e5e5e-0000-4000-8000-000000000008']::uuid[], result => 'passed', part => '', override_reason => 'Transfer student; did this on their old team'))::text, true);
+select is((current_setting('test.result')::jsonb ->> 'recorded')::int, 1, '43. a lead mentor can pass anyway, with a reason');
+select ok((select note from public.skill_signoffs where id = (current_setting('test.result')::jsonb -> 'ids' ->> 0)::uuid) like '%Override%', '43. notes Override');
+reset role;
+
+-- 44. pat → omar: c-prog-git, passed
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"5f5f5f5f-0000-4000-8000-000000000008","role":"authenticated"}';
+select throws_like('select public.record_signoffs(item_id => ''c-prog-git'', people => array[''5e5e5e5e-0000-4000-8000-000000000016'']::uuid[], result => ''passed'', part => '''', override_reason => ''I think they know it'')', '%signoff refused (override)%', '44. only a lead mentor can override');
+reset role;
+
+-- 45. pat → ana: c-mfg-tool, passed
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"5f5f5f5f-0000-4000-8000-000000000008","role":"authenticated"}';
+select throws_like('select public.record_signoffs(item_id => ''c-mfg-tool'', people => array[''5e5e5e5e-0000-4000-8000-000000000004'']::uuid[], result => ''passed'', part => '''')', '%signoff refused (prereq)%', '45. the home tree''s prerequisites count (Choose your track)');
+reset role;
+
+-- 46. pat → rae: c-mfg-tool, passed
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"5f5f5f5f-0000-4000-8000-000000000008","role":"authenticated"}';
+select set_config('test.result', (select public.record_signoffs(item_id => 'c-mfg-tool', people => array['5e5e5e5e-0000-4000-8000-000000000017']::uuid[], result => 'passed', part => ''))::text, true);
+select is((current_setting('test.result')::jsonb ->> 'recorded')::int, 1, '46. a prerequisite passed in an earlier season still counts');
+reset role;
+
+-- 47. pat → ana: c-journeyman, passed
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"5f5f5f5f-0000-4000-8000-000000000008","role":"authenticated"}';
+select throws_like('select public.record_signoffs(item_id => ''c-journeyman'', people => array[''5e5e5e5e-0000-4000-8000-000000000004'']::uuid[], result => ''passed'', part => '''')', '%signoff refused (prereq)%', '47. a tier 2 skill needs every core-knowledge item');
+reset role;
+
+-- 48. pat → lee: c-journeyman, passed
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"5f5f5f5f-0000-4000-8000-000000000008","role":"authenticated"}';
+select set_config('test.result', (select public.record_signoffs(item_id => 'c-journeyman', people => array['5e5e5e5e-0000-4000-8000-000000000001']::uuid[], result => 'passed', part => ''))::text, true);
+select is((current_setting('test.result')::jsonb ->> 'recorded')::int, 1, '48. with the core-knowledge items done, tier 2 is open');
+reset role;
+
+-- 49. lou → pat: c-hours, passed
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"5f5f5f5f-0000-4000-8000-000000000010","role":"authenticated"}';
+select throws_like('select public.record_signoffs(item_id => ''c-hours'', people => array[''5e5e5e5e-0000-4000-8000-000000000008'']::uuid[], result => ''passed'', part => '''')', '%signoff refused (prereq)%', '49. an hours prerequisite counts all-time hours');
+reset role;
+
+-- 50. lou → ida: c-hours, passed
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"5f5f5f5f-0000-4000-8000-000000000010","role":"authenticated"}';
+select set_config('test.result', (select public.record_signoffs(item_id => 'c-hours', people => array['5e5e5e5e-0000-4000-8000-000000000015']::uuid[], result => 'passed', part => ''))::text, true);
+select is((current_setting('test.result')::jsonb ->> 'recorded')::int, 1, '50. enough all-time hours opens it');
 reset role;
 
 select * from finish();

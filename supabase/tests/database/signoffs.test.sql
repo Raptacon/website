@@ -8,7 +8,7 @@ select plan(25);
 
 -- Released: signed-in users may call record_signoffs; it checks the rules.
 select ok(
-  has_function_privilege('authenticated', 'public.record_signoffs(text, uuid[], text, text, text, text, text)', 'execute'),
+  has_function_privilege('authenticated', 'public.record_signoffs(text, uuid[], text, text, text, text, text, text)', 'execute'),
   'released: signed-in users may call record_signoffs'
 );
 
