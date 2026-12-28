@@ -138,10 +138,16 @@ test("a link names a skill, with or without signoff-", () => {
   assert.equal(skillIdFromHash("#%E0"), null);
 });
 
-test("skillTreeUrl: the skill's stop on the skill tree's path", () => {
+test("skillTreeUrl: the skill's details on its home tree's page", () => {
   assert.equal(
-    skillTreeUrl("base-culture"),
-    "https://skills.raptacon.com/path.html#base-culture",
+    skillTreeUrl("baseline", "base-git"),
+    "https://skills.raptacon.com/baseline_student.html#base-git",
+  );
+  // An unknown or odd tree id gives the skill tree's front page.
+  assert.equal(skillTreeUrl("", "base-git"), "https://skills.raptacon.com/");
+  assert.equal(
+    skillTreeUrl("../x", "base-git"),
+    "https://skills.raptacon.com/",
   );
 });
 
@@ -177,6 +183,7 @@ test("splitReady: reached through prerequisites, and open to everyone", () => {
   const s = (id, open_to_all) => ({
     id,
     name: id,
+    tree_id: "t",
     tree_name: "T",
     description: "",
     open_to_all,

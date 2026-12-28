@@ -14,6 +14,7 @@ export interface SignoffPart {
 export interface SignoffSkill {
   id: string;
   name: string;
+  tree_id: string;
   tree_name: string;
   // From the skill tree: what it is and how it's checked.
   description: string;
@@ -141,12 +142,14 @@ export function skillIdFromHash(hash: string): string | null {
   return m ? m[1] : null;
 }
 
-// The skill tree's page for a skill: its description, how to learn it and who
-// signs it off.
-export const SKILL_TREE_PATH = "https://skills.raptacon.com/path.html";
+// A skill's details in the skill tree (its home tree's page): what it is,
+// how to learn it and who signs it off. The skill tree's front page when the
+// tree isn't known.
+export const SKILL_TREE_SITE = "https://skills.raptacon.com/";
 
-export function skillTreeUrl(id: string): string {
-  return `${SKILL_TREE_PATH}#${encodeURIComponent(id)}`;
+export function skillTreeUrl(treeId: string, id: string): string {
+  if (!/^[a-z0-9-]+$/.test(treeId)) return SKILL_TREE_SITE;
+  return `${SKILL_TREE_SITE}${treeId}_student.html#${encodeURIComponent(id)}`;
 }
 
 // A short line from a description: its first sentence, cut at a word with
@@ -171,6 +174,7 @@ export function namesPreview(names: string[], shown = 4): string {
 export interface ReadySkill {
   id: string;
   name: string;
+  tree_id: string;
   tree_name: string;
   description: string;
   // No prerequisites: everyone it's for is ready.
