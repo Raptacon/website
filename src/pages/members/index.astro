@@ -760,10 +760,11 @@ import Base from "../../layouts/Base.astro";
         const ol = el("ol", "", "next");
         for (const step of steps) {
           const li = el("li");
-          li.append(
-            el("span", step.name, "what"),
-            el("span", step.why, step.hold ? "why hold" : "why"),
-          );
+          const what = el("a", step.name, "what");
+          what.href = skillTreeUrl(step.treeId, step.id);
+          what.target = "_blank";
+          what.rel = "noopener";
+          li.append(what, el("span", step.why, step.hold ? "why hold" : "why"));
           ol.append(li);
         }
         card.append(ol);

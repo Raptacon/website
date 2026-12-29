@@ -304,6 +304,10 @@ test("next up: a blocker, the next Baseline item, then an unlocked skill", () =>
     ["onb-safety-test", "base-robot", "prog-cli"],
   );
   assert.equal(steps[0].hold, true);
+  assert.deepEqual(
+    steps.map((s) => s.treeId),
+    ["onboarding", "baseline", "programming"],
+  );
   assert.equal(steps[0].why, "Onboarding · 1 of 2 done");
   assert.equal(steps[1].why, "Next in Baseline · 1 of 2 done");
   assert.equal(

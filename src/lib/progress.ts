@@ -287,6 +287,8 @@ export function withPendingReports(
 export interface NextStep {
   id: string;
   name: string;
+  // The skill's home tree, for its link to the skill tree.
+  treeId: string;
   why: string;
   // Something holding them back (unfinished required onboarding).
   hold: boolean;
@@ -314,6 +316,7 @@ export function nextUp(
     .map((i) => ({
       id: i.id,
       name: i.name,
+      treeId: byId.get(i.id)?.tree_id ?? "",
       why: `Onboarding · ${onbDone} of ${p.onboarding.length} done`,
       hold: true,
     }));
@@ -321,6 +324,7 @@ export function nextUp(
     ? p.baseline.next.map((i) => ({
         id: i.id,
         name: i.name,
+        treeId: byId.get(i.id)?.tree_id ?? "",
         why: `Next in Baseline · ${p.baseline!.done} of ${p.baseline!.total} done`,
         hold: false,
       }))
@@ -353,6 +357,7 @@ export function nextUp(
       return {
         id: i.id,
         name: i.name,
+        treeId: i.tree_id,
         why: s
           ? s.parts_total
             ? `In progress: ${s.parts_done} of ${s.parts_total} parts · ${where}`
