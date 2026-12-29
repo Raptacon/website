@@ -32,6 +32,8 @@ export interface SkillStatus {
 export interface ProgressItem {
   id: string;
   name: string;
+  // The skill's home tree, for its link to the skill tree.
+  treeId: string;
   status: "complete" | "in_progress" | "todo";
   completedAt: string | null;
   verifiedBy: string;
@@ -80,6 +82,7 @@ function toItem(item: SkillItem, s: SkillStatus | undefined): ProgressItem {
   return {
     id: item.id,
     name: item.name,
+    treeId: item.tree_id,
     status: s ? s.status : "todo",
     completedAt: s?.completed_at ?? null,
     verifiedBy: s?.verified_by ?? "",
@@ -316,7 +319,7 @@ export function nextUp(
     .map((i) => ({
       id: i.id,
       name: i.name,
-      treeId: byId.get(i.id)?.tree_id ?? "",
+      treeId: i.treeId,
       why: `Onboarding · ${onbDone} of ${p.onboarding.length} done`,
       hold: true,
     }));
@@ -324,7 +327,7 @@ export function nextUp(
     ? p.baseline.next.map((i) => ({
         id: i.id,
         name: i.name,
-        treeId: byId.get(i.id)?.tree_id ?? "",
+        treeId: i.treeId,
         why: `Next in Baseline · ${p.baseline!.done} of ${p.baseline!.total} done`,
         hold: false,
       }))

@@ -403,6 +403,10 @@ import Base from "../../layouts/Base.astro";
     font-weight: 700;
     color: var(--muted);
   }
+  #progress :global(a.skill-name) {
+    color: inherit;
+    text-decoration-color: var(--muted);
+  }
   #progress :global(.complete .mark) {
     color: var(--green-ink);
   }
@@ -649,7 +653,11 @@ import Base from "../../layouts/Base.astro";
     const li = el("li", "", item.status);
     if (anchor) li.id = `skill-${item.id}`;
     const mark = { complete: "✓", in_progress: "◐", todo: "○" }[item.status];
-    li.append(el("span", mark, "mark"), el("span", item.name));
+    const name = el("a", item.name, "skill-name");
+    name.href = skillTreeUrl(item.treeId, item.id);
+    name.target = "_blank";
+    name.rel = "noopener";
+    li.append(el("span", mark, "mark"), name);
     const meta: string[] = [];
     if (item.status === "complete") {
       if (item.completedAt) meta.push(date(item.completedAt));

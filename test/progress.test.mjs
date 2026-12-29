@@ -256,6 +256,7 @@ test("an item marked self can be reported by its person", () => {
   ];
   const p = buildProgress(items, [], ["student"]);
   assert.equal(p.onboarding[0].selfReport, true);
+  assert.equal(p.onboarding[0].treeId, "onboarding");
 });
 
 test("next up: a blocker, the next Baseline item, then an unlocked skill", () => {
