@@ -384,6 +384,11 @@ import Base from "../../layouts/Base.astro";
     font-size: 0.9rem;
     color: var(--warn, #8a5300);
   }
+  :global(.not-cleared) {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
   #fits-body {
     display: grid;
     gap: 0.6rem;
@@ -477,6 +482,7 @@ import Base from "../../layouts/Base.astro";
     type Place,
     type RequestForm,
   } from "../../lib/sessions";
+  import { notClearedLine } from "../../lib/first-steps";
 
   const $ = (id: string) => document.getElementById(id)!;
   const input = (id: string) => $(id) as HTMLInputElement;
@@ -660,7 +666,7 @@ import Base from "../../layouts/Base.astro";
       return kind === "skill"
         ? "Accountable for the subject, from the skill tree's rule."
         : "A mentor of the subteam, accountable for the subject.";
-    return "Any mentor with FIRST Youth Protection done.";
+    return "Any mentor FIRST has cleared.";
   }
 
   function renderPlace(place: Place) {
@@ -703,6 +709,11 @@ import Base from "../../layouts/Base.astro";
             ),
           ]),
     );
+    const notCleared =
+      place === "leader"
+        ? ""
+        : notClearedLine(candidates?.waiting?.[place] ?? []);
+    if (notCleared) box.append(el("p", { class: "not-cleared" }, notCleared));
   }
 
   function renderFits() {

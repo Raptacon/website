@@ -4,6 +4,8 @@
 // this only offers what it would accept and says why something can't be
 // sent yet.
 
+import type { Step } from "./first-steps.ts";
+
 export interface CatalogSession {
   id: string;
   name: string;
@@ -39,6 +41,11 @@ export interface Candidates {
     done: string[];
     counts: { ready: number; not_ready: number; done: number };
   } | null;
+  // Listed as mentors who'd fit each mentor place once FIRST clears them.
+  waiting?: {
+    subject_mentor: { name: string; missing: Step[] }[];
+    second_mentor: { name: string; missing: Step[] }[];
+  };
 }
 
 export interface RequestForm {

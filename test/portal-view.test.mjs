@@ -18,6 +18,7 @@ const base = {
   memberships: [{ kind: "student", student: null }],
   roles: ["Manufacturing lead"],
   mentor_ypp_pending: false,
+  first_missing: [],
   parent_unlinked: false,
   synced_at: "2026-12-28T22:09:00Z",
 };
@@ -44,7 +45,7 @@ test("membershipLabels and rosterTabLabels", () => {
       ],
       mentor_ypp_pending: true,
     }),
-    ["Parent of Ana Diaz", "Volunteer", "Mentor (waiting on FIRST YPP)"],
+    ["Parent of Ana Diaz", "Volunteer", "Mentor (waiting on FIRST)"],
   );
   assert.deepEqual(
     rosterTabLabels({
@@ -93,7 +94,7 @@ test("whyLines: a student with adult notices and adult roster rows is flagged", 
   assert.match(lines[3].text, /Parent tab and Mentor \/ volunteer tab/);
 });
 
-test("whyLines: a mentor waiting on YPP, and a parent", () => {
+test("whyLines: a mentor waiting on FIRST, and a parent", () => {
   const mentor = whyLines(
     {
       ...base,
@@ -101,13 +102,24 @@ test("whyLines: a mentor waiting on YPP, and a parent", () => {
       memberships: [],
       roles: [],
       mentor_ypp_pending: true,
+      first_missing: ["screening", "training"],
     },
     false,
   );
   assert.deepEqual(
     mentor.map((l) => [l.title, l.odd]),
-    [["Finish FIRST Youth Protection", false]],
+    [
+      ["Finish your FIRST mentor steps", false],
+      ["FIRST steps left", false],
+    ],
   );
+  assert.match(mentor[0].text, /screening vendor not finished\./);
+  assert.match(mentor[1].text, /role-specific training not finished\./);
+  const waiting = whyLines(
+    { ...base, memberships: [], roles: [], mentor_ypp_pending: true },
+    false,
+  );
+  assert.match(waiting[0].text, /youth protection policy not agreed to\./);
   const parent = whyLines(
     {
       ...base,
@@ -120,6 +132,19 @@ test("whyLines: a mentor waiting on YPP, and a parent", () => {
   assert.deepEqual(
     parent.map((l) => l.title),
     ["Your student's progress", "No notices"],
+  );
+});
+
+test("whyLines: a student without consent", () => {
+  const lines = whyLines({ ...base, first_missing: ["consent"] }, false);
+  assert.deepEqual(
+    lines.map((l) => [l.title, l.text]),
+    [
+      [
+        "FIRST steps left",
+        "the roster shows consent & release not on record. Finish them in your FIRST Dashboard, and a lead mentor marks them done.",
+      ],
+    ],
   );
 });
 

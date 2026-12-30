@@ -3,6 +3,8 @@
 // shows them and why. No I/O, so it's tested on its own
 // (test/portal-view.test.mjs).
 
+import { STEP_SHORT, type Step } from "./first-steps.ts";
+
 export interface PortalView {
   name: string;
   provider: string;
@@ -13,6 +15,8 @@ export interface PortalView {
   memberships: { kind: string; student: string | null }[];
   roles: string[];
   mentor_ypp_pending: boolean;
+  // FIRST steps left (first-steps.ts).
+  first_missing: Step[];
   parent_unlinked: boolean;
   synced_at: string | null;
 }
@@ -62,11 +66,21 @@ export function membershipLabels(v: PortalView): string[] {
     if (m.kind === "parent") return `Parent of ${m.student ?? "a student"}`;
     return m.kind.charAt(0).toUpperCase() + m.kind.slice(1);
   });
-  if (v.mentor_ypp_pending) labels.push("Mentor (waiting on FIRST YPP)");
+  if (v.mentor_ypp_pending) labels.push("Mentor (waiting on FIRST)");
   return labels;
 }
 
 const ASK = "Ask a lead mentor to check the roster.";
+
+// The mentor steps: everything but registering and training.
+function required(steps: Step[]): Step[] {
+  const r = steps.filter((m) => m !== "register" && m !== "training");
+  return r.length ? r : ["ypp"];
+}
+
+function stepList(steps: Step[]): string {
+  return steps.map((m) => STEP_SHORT[m].toLowerCase()).join(", ");
+}
 
 // One line for each thing the page shows (or doesn't), and why.
 export function whyLines(v: PortalView, canSignOff: boolean): WhyLine[] {
@@ -92,11 +106,21 @@ export function whyLines(v: PortalView, canSignOff: boolean): WhyLine[] {
             odd: true,
           }
         : {
-            title: "Finish FIRST Youth Protection",
-            text: "you're on the roster as a mentor, and your FIRST YPP isn't marked \"Meets requirements\" yet. Mentor access starts once a lead mentor marks it.",
+            title: "Finish your FIRST mentor steps",
+            text: `you're on the roster as a mentor, and the roster shows ${stepList(required(v.first_missing))}. Mentor access starts once a lead mentor marks them done.`,
             odd: false,
           },
     );
+  }
+  const others = v.mentor_ypp_pending
+    ? v.first_missing.filter((m) => m === "register" || m === "training")
+    : v.first_missing;
+  if (others.length) {
+    lines.push({
+      title: "FIRST steps left",
+      text: `the roster shows ${stepList(others)}. Finish them in your FIRST Dashboard, and a lead mentor marks them done.`,
+      odd: false,
+    });
   }
   if (v.parent_unlinked) {
     lines.push(
@@ -140,6 +164,7 @@ export function whyLines(v: PortalView, canSignOff: boolean): WhyLine[] {
   }
   if (
     !v.mentor_ypp_pending &&
+    !v.first_missing.length &&
     !v.parent_unlinked &&
     !lines.some((l) => l.odd)
   ) {
