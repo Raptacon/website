@@ -47,7 +47,7 @@ select is((select e ->> 'state' from jsonb_array_elements(public.calendar_sessio
 select is(public.record_calendar($$[
   {"id": "cccccccc-0000-4000-8000-0000000000c1", "synced_at": "2030-01-01T00:00:00Z", "event_id": "ev-c1"},
   {"id": "cccccccc-0000-4000-8000-0000000000d1", "synced_at": "2030-01-01T00:00:00Z", "event_id": null},
-  {"id": "cccccccc-0000-4000-8000-00000000ffff", "synced_at": "2030-01-01T00:00:00Z", "event_id": "ev-none"}
+  {"id": "cccccccc-0000-4000-8000-0000000000ee", "synced_at": "2030-01-01T00:00:00Z", "event_id": "ev-none"}
 ]$$), '{"recorded": 2, "from_calendar": 0, "cancelled": 0, "conflicts": 0}'::jsonb,
   'records events; an unknown session is skipped');
 reset role;
