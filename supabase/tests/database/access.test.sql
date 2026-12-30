@@ -41,7 +41,9 @@ select set_eq(
   $$values ('account_links', 'SELECT'), ('memberships', 'SELECT'), ('people', 'SELECT'),
     ('role_holders', 'SELECT'), ('roles', 'SELECT'), ('skill_items', 'SELECT'),
     ('skill_status', 'SELECT'), ('person_hours', 'SELECT'), ('skill_parts', 'SELECT'),
-    ('skill_signoffs', 'SELECT')$$,
+    ('skill_signoffs', 'SELECT'), ('catalog_sessions', 'SELECT'), ('sessions', 'SELECT'),
+    ('session_people', 'SELECT'), ('session_rsvps', 'SELECT'), ('session_attendance', 'SELECT'),
+    ('checkins', 'SELECT')$$,
   'signed in: select only, on the tables the portal reads'
 );
 
