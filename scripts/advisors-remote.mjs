@@ -36,6 +36,9 @@ const API_FUNCTIONS = {
   my_session_catalog: "the sessions page: catalog sessions and who they fit",
   session_candidates: "who may fill each place of a session being requested",
   can_request_sessions: "whether to link the sessions page",
+  first_steps:
+    "the members page: your FIRST steps left, and who asked a lead mentor to check",
+  ask_first_check: "ask a lead mentor to check a FIRST step you've done",
 };
 const isApiFunction = (f) =>
   f.name === "authenticated_security_definer_function_executable" &&

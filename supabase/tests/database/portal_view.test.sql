@@ -33,7 +33,7 @@ select is(
   public.my_portal_view() - 'synced_at',
   '{"name": "Jordan Blake", "provider": "github", "matched_kind": "github", "matched_value": "example-jordan",
     "roster_tabs": ["Students_Active"], "memberships": [{"kind": "student", "student": null}],
-    "roles": ["Programming lead"], "mentor_ypp_pending": false, "parent_unlinked": false}'::jsonb,
+    "roles": ["Programming lead"], "mentor_ypp_pending": false, "first_missing": [], "parent_unlinked": false}'::jsonb,
   'student: their own sign-in, roster tab, membership and role'
 );
 reset role;

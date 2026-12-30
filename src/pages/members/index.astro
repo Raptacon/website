@@ -24,19 +24,16 @@ import Base from "../../layouts/Base.astro";
         Sessions
       </a>
     </p>
-    <section id="ypp" class="notice" hidden>
-      <h2>Finish FIRST Youth Protection</h2>
+    <div id="first-steps"></div>
+    <section id="first-students" class="notice" hidden>
+      <h2>Your student's FIRST steps</h2>
       <p>
-        You're on the roster as a mentor. Mentor access, like seeing students'
-        progress and signing off skills, starts once your FIRST Youth Protection
-        Program (YPP) is complete. Finish it in your{" "}
-        <a href="https://my.firstinspires.org/Dashboard/">FIRST Dashboard</a>;
-        when it shows complete, a lead mentor marks it on the roster and this
-        message goes away.
+        FIRST needs these before your student can take part. A parent or
+        guardian completes the Consent & Release for a student under 18, in your{" "}
+        <a href="https://my.firstinspires.org/Dashboard/">FIRST Dashboard</a>. A
+        lead mentor marks each step on the roster once FIRST shows it done.
       </p>
-      <button class="why-link" type="button">
-        Why am I seeing this?
-      </button>
+      <ul id="first-students-list"></ul>
     </section>
     <section id="unlinked-parent" class="notice" hidden>
       <h2>We couldn't connect you to your student</h2>
@@ -49,6 +46,15 @@ import Base from "../../layouts/Base.astro";
       <button class="why-link" type="button">
         Why am I seeing this?
       </button>
+    </section>
+    <section id="first-waiting" class="card" hidden>
+      <h2>Waiting for a lead mentor's check</h2>
+      <p class="lede">
+        They say they've finished a FIRST step. Check the FIRST Dashboard's team
+        roster, then mark it on their roster tab. Each one goes away at the next
+        roster sync after it's marked.
+      </p>
+      <ul id="first-waiting-list"></ul>
     </section>
     <section id="ready" class="card" hidden>
       <h2>Ready for you to sign off</h2>
@@ -252,6 +258,27 @@ import Base from "../../layouts/Base.astro";
   .notice h2 {
     margin: 0;
     font-size: 1.1rem;
+  }
+  /* A FIRST step nobody needs to take part (role-specific training). */
+  .notice.optional {
+    border-style: dashed;
+  }
+  .notice .asked {
+    color: var(--muted);
+    font-size: 0.92rem;
+  }
+  .notice .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    align-items: center;
+  }
+  #first-students-list,
+  #first-waiting-list {
+    margin: 0;
+    padding-left: 1.2rem;
+    display: grid;
+    gap: 0.3rem;
   }
   .why-link {
     justify-self: start;
@@ -466,6 +493,13 @@ import Base from "../../layouts/Base.astro";
     type SkillStatus,
   } from "../../lib/progress";
   import {
+    banners,
+    DASHBOARD_URL,
+    studentLine,
+    waitingLine,
+    type FirstSteps,
+  } from "../../lib/first-steps";
+  import {
     membershipLabels,
     rosterTabLabels,
     signedInLine,
@@ -486,7 +520,9 @@ import Base from "../../layouts/Base.astro";
   const signedIn = document.getElementById("signed-in")!;
   const greeting = document.getElementById("greeting")!;
   const progress = document.getElementById("progress")!;
-  const yppNotice = document.getElementById("ypp")!;
+  const firstSteps = document.getElementById("first-steps")!;
+  const firstStudents = document.getElementById("first-students")!;
+  const firstWaiting = document.getElementById("first-waiting")!;
   const signoffLink = document.getElementById("signoff-link")!;
   const sessionsLink = document.getElementById("sessions-link")!;
   const readyCard = document.getElementById("ready")!;
@@ -502,12 +538,13 @@ import Base from "../../layouts/Base.astro";
   const unlinkedNotice = document.getElementById("unlinked-parent")!;
   const seen = document.getElementById("seen") as HTMLDetailsElement;
   let seenText = "";
-  document.querySelectorAll(".why-link").forEach((b) =>
-    b.addEventListener("click", () => {
-      seen.open = true;
-      seen.scrollIntoView({ block: "start" });
-    }),
-  );
+  function openSeen() {
+    seen.open = true;
+    seen.scrollIntoView({ block: "start" });
+  }
+  document
+    .querySelectorAll(".why-link")
+    .forEach((b) => b.addEventListener("click", openSeen));
   document.getElementById("seen-copy")!.addEventListener("click", async (e) => {
     const button = e.currentTarget as HTMLButtonElement;
     try {
@@ -517,6 +554,61 @@ import Base from "../../layouts/Base.astro";
       button.textContent = "Select the text below and copy it";
     }
   });
+
+  // FIRST steps: a banner for each of theirs left, a parent's line for each
+  // student, and for lead mentors, who asked for a check.
+  async function renderFirstSteps(renderId: number) {
+    const { data } = await supabase.rpc("first_steps");
+    if (renderId !== renderCount || !data) return;
+    const s = data as FirstSteps;
+    firstSteps.replaceChildren(
+      ...banners(s).map((b) => {
+        const box = el(
+          "section",
+          "",
+          b.required ? "notice" : "notice optional",
+        );
+        box.append(el("h2", b.title), el("p", b.text));
+        if (b.asked) box.append(el("p", b.asked, "asked"));
+        const actions = el("div", "", "actions");
+        const dashboard = el("a", "Open your FIRST Dashboard");
+        dashboard.href = DASHBOARD_URL;
+        const ask = el(
+          "button",
+          b.asked ? "Ask again" : "I've done this: ask a lead mentor to check",
+        );
+        ask.type = "button";
+        const problem = el("p", "", "asked");
+        problem.setAttribute("role", "status");
+        ask.addEventListener("click", async () => {
+          ask.disabled = true;
+          const { error } = await supabase.rpc("ask_first_check", {
+            step: b.step,
+          });
+          if (error) {
+            ask.disabled = false;
+            problem.textContent = `That didn't go through: ${error.message}`;
+            return;
+          }
+          void renderFirstSteps(renderCount);
+        });
+        const why = el("button", "Why am I seeing this?", "why-link");
+        why.type = "button";
+        why.addEventListener("click", openSeen);
+        actions.append(dashboard, ask, why);
+        box.append(actions, problem);
+        return box;
+      }),
+    );
+    document
+      .getElementById("first-students-list")!
+      .replaceChildren(...s.students.map((x) => el("li", studentLine(x))));
+    firstStudents.hidden = !s.students.length;
+    document
+      .getElementById("first-waiting-list")!
+      .replaceChildren(...s.waiting.map((w) => el("li", waitingLine(w))));
+    firstWaiting.hidden = !s.waiting.length;
+  }
 
   // "How the portal sees you": their sign-in, roster rows, memberships and
   // roles, and why the page shows what it shows.
@@ -564,7 +656,9 @@ import Base from "../../layouts/Base.astro";
     if (section === "out") {
       readyCard.hidden = true;
       seen.hidden = true;
-      yppNotice.hidden = true;
+      firstSteps.replaceChildren();
+      firstStudents.hidden = true;
+      firstWaiting.hidden = true;
       signoffLink.hidden = true;
       sessionsLink.hidden = true;
       unlinkedNotice.hidden = true;
@@ -1079,8 +1173,8 @@ import Base from "../../layouts/Base.astro";
       .single();
     if (renderId !== renderCount) return;
     greeting.textContent = `Hello, ${person?.display_name ?? "there"}.`;
-    // A mentor whose FIRST Youth Protection isn't marked done yet.
-    yppNotice.hidden = !person?.mentor_ypp_pending;
+    // What the FIRST Dashboard still needs from them (and their students).
+    void renderFirstSteps(renderId);
     // A parent whose student's sign-up doesn't name their email.
     unlinkedNotice.hidden = !person?.parent_unlinked;
     // Mentors and student leads request sessions.
