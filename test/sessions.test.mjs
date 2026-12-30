@@ -146,7 +146,7 @@ test("requestProblem: a work session needs a title, a subteam and a GitHub card 
     ),
     /subteam/,
   );
-  assert.match(
+  assert.equal(
     requestProblem(
       form({
         title: "Design the shooter",
@@ -157,7 +157,7 @@ test("requestProblem: a work session needs a title, a subteam and a GitHub card 
       "work",
       NOW,
     ),
-    /github\.com/,
+    "The board card link starts with https://github.com/.",
   );
   assert.equal(
     requestProblem(
