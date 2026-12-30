@@ -33,6 +33,9 @@ const API_FUNCTIONS = {
   confirm_attendance: "whoever runs the session confirms who came",
   record_session_signoffs: "sign-offs at a session, through record_signoffs",
   session_state: "what a visible session is waiting for",
+  my_session_catalog: "the sessions page: catalog sessions and who they fit",
+  session_candidates: "who may fill each place of a session being requested",
+  can_request_sessions: "whether to link the sessions page",
 };
 const isApiFunction = (f) =>
   f.name === "authenticated_security_definer_function_executable" &&

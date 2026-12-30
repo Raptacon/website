@@ -19,6 +19,11 @@ import Base from "../../layouts/Base.astro";
         Sign off skills
       </a>
     </p>
+    <p id="sessions-link" hidden>
+      <a class="button" href="/members/sessions/">
+        Sessions
+      </a>
+    </p>
     <section id="ypp" class="notice" hidden>
       <h2>Finish FIRST Youth Protection</h2>
       <p>
@@ -483,6 +488,7 @@ import Base from "../../layouts/Base.astro";
   const progress = document.getElementById("progress")!;
   const yppNotice = document.getElementById("ypp")!;
   const signoffLink = document.getElementById("signoff-link")!;
+  const sessionsLink = document.getElementById("sessions-link")!;
   const readyCard = document.getElementById("ready")!;
   const readyEarned = document.getElementById("ready-earned")!;
   const readyOpen = document.getElementById("ready-open")!;
@@ -560,6 +566,7 @@ import Base from "../../layouts/Base.astro";
       seen.hidden = true;
       yppNotice.hidden = true;
       signoffLink.hidden = true;
+      sessionsLink.hidden = true;
       unlinkedNotice.hidden = true;
     }
     signedOut.hidden = section !== "out";
@@ -1076,6 +1083,11 @@ import Base from "../../layouts/Base.astro";
     yppNotice.hidden = !person?.mentor_ypp_pending;
     // A parent whose student's sign-up doesn't name their email.
     unlinkedNotice.hidden = !person?.parent_unlinked;
+    // Mentors and student leads request sessions.
+    supabase.rpc("can_request_sessions").then(({ data }) => {
+      if (renderId !== renderCount) return;
+      sessionsLink.hidden = data !== true;
+    });
     // Anyone who can sign off a skill, once signing off here is turned on.
     supabase.rpc("my_signoff_skills").then(async ({ data }) => {
       if (renderId !== renderCount) return;

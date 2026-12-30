@@ -1,0 +1,949 @@
+---
+import Base from "../../layouts/Base.astro";
+---
+
+<Base title="Sessions · Raptacon 3200">
+  <p class="crumbs">
+    <a href="/members/">Members</a> › Sessions
+  </p>
+  <h1>Sessions</h1>
+  <p id="status" role="status">
+    Loading…
+  </p>
+
+  <div id="list" hidden>
+    <p class="intro">
+      Group sessions from the skill tree. Request one, pick who leads it and its
+      two mentors, and each of them is asked. Once they all say yes, it goes on
+      the team calendar and the students it fits see it on their members page.
+    </p>
+    <div class="tabs" id="tabs" role="tablist" aria-label="Subteam"></div>
+    <ol class="sessions" id="sessions"></ol>
+    <section class="work-intro" id="work-intro" hidden>
+      <p>
+        A work session gathers people for something on the board, like designing
+        or building a mechanism, with no skills to sign off.
+      </p>
+      <button class="primary" id="new-work" type="button">
+        Request a work session
+      </button>
+    </section>
+  </div>
+
+  <form id="request" hidden novalidate>
+    <div class="head">
+      <h2 id="request-title"></h2>
+      <p class="hint" id="request-about"></p>
+    </div>
+
+    <fieldset class="step" id="work-fields" hidden>
+      <legend>What it's for</legend>
+      <label for="title">
+        Title
+        <input
+          id="title"
+          type="text"
+          maxlength="120"
+          placeholder="Design the shooter"
+        />
+      </label>
+      <label for="purpose">
+        Purpose <span class="optional">(optional)</span>
+        <textarea id="purpose" maxlength="500"></textarea>
+      </label>
+      <label for="subteam">
+        Subteam
+        <select id="subteam"></select>
+      </label>
+      <label for="card">
+        Board card <span class="optional">(optional)</span>
+        <input
+          id="card"
+          type="url"
+          maxlength="500"
+          placeholder="https://github.com/…"
+        />
+      </label>
+    </fieldset>
+
+    <fieldset class="step">
+      <legend>When and where</legend>
+      <div class="row">
+        <label for="date">
+          Date
+          <input id="date" type="date" />
+        </label>
+        <label for="start">
+          Starts
+          <input id="start" type="time" value="13:00" />
+        </label>
+        <label for="end">
+          Ends
+          <input id="end" type="time" />
+        </label>
+      </div>
+      <label for="place">
+        Where
+        <input
+          id="place"
+          type="text"
+          maxlength="120"
+          placeholder="Shop, programming tables"
+        />
+      </label>
+      <label class="check" for="at-school">
+        <input id="at-school" type="checkbox" checked /> At the school: someone
+        unlocks the room and holds the keys
+      </label>
+      <label for="note">
+        Note to students <span class="optional">(optional)</span>
+        <input
+          id="note"
+          type="text"
+          maxlength="500"
+          placeholder="Bring your laptop charged."
+        />
+      </label>
+    </fieldset>
+
+    <fieldset class="step">
+      <legend>Who's there</legend>
+      <p class="hint">
+        A leader and two mentors besides the students. Everyone you pick is
+        asked, and it happens only once they all say yes. One person can fill
+        two places, except the two mentors.
+      </p>
+      <div class="place" id="place-leader"></div>
+      <div class="place" id="place-subject_mentor"></div>
+      <div class="place" id="place-second_mentor"></div>
+      <p class="hint" id="keys-hint"></p>
+    </fieldset>
+
+    <section class="step" id="fits" hidden>
+      <h3>Who it fits</h3>
+      <div id="fits-body"></div>
+    </section>
+
+    <div class="send">
+      <p class="problem" id="problem" role="status"></p>
+      <div class="buttons">
+        <button class="primary" id="send" type="submit" disabled>
+          Send the request
+        </button>
+        <button class="link" id="cancel" type="button">
+          Back to sessions
+        </button>
+      </div>
+    </div>
+  </form>
+
+  <section id="sent" hidden>
+    <h2 id="sent-title"></h2>
+    <p id="sent-line"></p>
+    <p>
+      <button class="link" id="sent-back" type="button">
+        Back to sessions
+      </button>
+    </p>
+  </section>
+</Base>
+
+<style>
+  h1 {
+    margin: 0.25rem 0 0;
+    font-size: 1.7rem;
+    text-wrap: balance;
+  }
+  h2 {
+    margin: 0;
+    font-size: 1.3rem;
+    text-wrap: balance;
+  }
+  .crumbs {
+    margin: 0.5rem 0 0;
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+  .intro {
+    max-width: 62ch;
+    color: var(--muted);
+  }
+  #list,
+  #request,
+  #sent {
+    display: grid;
+    gap: 1.1rem;
+    max-width: 44rem;
+    margin-block: 1rem 4rem;
+  }
+  #list[hidden],
+  #request[hidden],
+  #sent[hidden] {
+    display: none;
+  }
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  :global(.tab) {
+    min-height: 2.75rem;
+    padding: 0 1rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--paper);
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+  }
+  :global(.tab[aria-selected="true"]) {
+    border-color: var(--green-ink);
+    background: var(--green-ink);
+    color: var(--paper);
+    font-weight: 600;
+  }
+  .sessions {
+    display: grid;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  :global(.session) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.35rem 1rem;
+    padding: 0.9rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: 0.6rem;
+  }
+  :global(.session .name) {
+    font-weight: 700;
+    font-size: 1.05rem;
+  }
+  :global(.session .meta),
+  :global(.session .signs) {
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  :global(.session .summary) {
+    margin: 0;
+    font-size: 0.92rem;
+  }
+  :global(.session .counts) {
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+  }
+  :global(.session .counts .ready) {
+    color: var(--green-ink);
+    font-weight: 700;
+  }
+  :global(.session .side) {
+    grid-column: 2;
+    grid-row: 1 / span 5;
+    display: grid;
+    align-content: start;
+    gap: 0.4rem;
+    min-width: 9rem;
+  }
+  :global(.session .next) {
+    padding: 0.35rem 0.6rem;
+    border-radius: 0.4rem;
+    border: 1px solid var(--line);
+    font-size: 0.8rem;
+    text-align: center;
+  }
+  @media (max-width: 34rem) {
+    :global(.session) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    :global(.session .side) {
+      grid-column: 1;
+      grid-row: auto;
+    }
+  }
+  .work-intro {
+    display: grid;
+    gap: 0.75rem;
+    justify-items: start;
+  }
+  .work-intro p {
+    margin: 0;
+    max-width: 62ch;
+  }
+  .head {
+    display: grid;
+    gap: 0.25rem;
+  }
+  .step {
+    display: grid;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 1rem 0 0;
+    border: 0;
+    border-top: 1px solid var(--line);
+    min-width: 0;
+  }
+  legend,
+  .step h3,
+  :global(.place-title) {
+    padding: 0;
+    margin: 0 0 0.1rem;
+    font-size: 0.8rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 700;
+  }
+  label {
+    display: grid;
+    gap: 0.3rem;
+    font-weight: 600;
+    font-size: 0.95rem;
+  }
+  .optional {
+    font-weight: 400;
+    color: var(--muted);
+  }
+  .row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    gap: 0.75rem;
+  }
+  input[type="text"],
+  input[type="url"],
+  input[type="date"],
+  input[type="time"],
+  select,
+  textarea {
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 2.75rem;
+    font: inherit;
+    font-weight: 400;
+    color: var(--ink);
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 0.5rem;
+    padding: 0.5rem 0.7rem;
+  }
+  textarea {
+    min-height: 4.5rem;
+    resize: vertical;
+  }
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-weight: 400;
+  }
+  .check input,
+  :global(.pick input) {
+    width: 1.3rem;
+    height: 1.3rem;
+    accent-color: var(--green-ink);
+    flex: none;
+  }
+  :global(.place) {
+    display: grid;
+    gap: 0.4rem;
+  }
+  :global(.place-rule) {
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin: 0;
+  }
+  :global(.pick) {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 2.75rem;
+    padding: 0.3rem 0.7rem;
+    border: 1px solid var(--line);
+    border-radius: 0.5rem;
+    font-weight: 400;
+    cursor: pointer;
+  }
+  :global(.pick:has(input:checked)) {
+    border-color: var(--green-ink);
+  }
+  :global(.pick .who) {
+    font-weight: 600;
+  }
+  :global(.pick .note) {
+    margin-left: auto;
+    font-size: 0.8rem;
+    color: var(--muted);
+    text-align: right;
+  }
+  :global(.pick .note.busy) {
+    color: var(--warn, #8a5300);
+  }
+  :global(.none) {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--warn, #8a5300);
+  }
+  #fits-body {
+    display: grid;
+    gap: 0.6rem;
+    font-size: 0.92rem;
+  }
+  :global(#fits-body p) {
+    margin: 0;
+  }
+  :global(#fits-body ul) {
+    margin: 0;
+    padding-left: 1.2rem;
+  }
+  .hint {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  .send {
+    display: grid;
+    gap: 0.6rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--line);
+  }
+  .problem {
+    margin: 0;
+    min-height: 1.4em;
+    color: var(--warn, #8a5300);
+  }
+  .buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
+  }
+  :global(.primary) {
+    min-height: 2.9rem;
+    padding: 0.7rem 1.1rem;
+    border: 0;
+    border-radius: 0.5rem;
+    background: var(--green);
+    color: #131611;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  :global(.primary:disabled) {
+    background: var(--line);
+    color: var(--muted);
+    cursor: not-allowed;
+  }
+  .link,
+  :global(.link) {
+    background: none;
+    border: 0;
+    color: var(--green-ink);
+    text-decoration: underline;
+    padding: 0.25rem 0;
+    font: inherit;
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--green);
+    outline-offset: 2px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :global(.pick .note.busy),
+    :global(.none),
+    .problem {
+      color: #e8b664;
+    }
+  }
+</style>
+
+<script>
+  import { supabase } from "../../lib/supabase";
+  import { skillTreeUrl } from "../../lib/signoff";
+  import {
+    askedLine,
+    candidateNote,
+    defaultEnd,
+    groupByTree,
+    lengthLabel,
+    nameList,
+    requestProblem,
+    sessionRefusal,
+    sessionTimes,
+    stateLabel,
+    type Candidate,
+    type Candidates,
+    type CatalogSession,
+    type Place,
+    type RequestForm,
+  } from "../../lib/sessions";
+
+  const $ = (id: string) => document.getElementById(id)!;
+  const input = (id: string) => $(id) as HTMLInputElement;
+  const status = $("status");
+  const WORK_TAB = "__work";
+
+  let me = "";
+  let sessions: CatalogSession[] = [];
+  let subteams: { id: string; name: string }[] = [];
+  let candidates: Candidates | null = null;
+  let tab = "";
+  // The session being requested: a catalog session, or null for a work session.
+  let chosen: CatalogSession | null = null;
+  let kind: "skill" | "work" = "skill";
+  const picks: Record<Place, string> = {
+    leader: "",
+    subject_mentor: "",
+    second_mentor: "",
+  };
+  let fetchCount = 0;
+
+  // Elements built with text only (textContent), never HTML strings.
+  function el(
+    tag: string,
+    attrs: Record<string, string | boolean | ((e: Event) => void)> = {},
+    ...kids: (Node | string | null)[]
+  ): HTMLElement {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (typeof v === "function") n.addEventListener(k.slice(2), v);
+      else if (k === "class") n.className = String(v);
+      else if (v === true) n.setAttribute(k, "");
+      else if (v !== false) n.setAttribute(k, v);
+    }
+    for (const k of kids) if (k !== null) n.append(k);
+    return n;
+  }
+
+  function show(view: "list" | "request" | "sent") {
+    $("list").hidden = view !== "list";
+    $("request").hidden = view !== "request";
+    $("sent").hidden = view !== "sent";
+    window.scrollTo(0, 0);
+  }
+
+  const whenLabel = (iso: string) =>
+    new Date(iso).toLocaleString(undefined, {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    });
+
+  function renderTabs() {
+    const groups = groupByTree(sessions);
+    if (!tab) tab = groups[0]?.id ?? WORK_TAB;
+    const tabs = [
+      ...groups.map((g) => ({ id: g.id, name: g.name })),
+      { id: WORK_TAB, name: "Work sessions" },
+    ];
+    $("tabs").replaceChildren(
+      ...tabs.map((t) =>
+        el(
+          "button",
+          {
+            class: "tab",
+            type: "button",
+            role: "tab",
+            "aria-selected": String(t.id === tab),
+            onclick: () => {
+              tab = t.id;
+              renderTabs();
+              renderSessions();
+            },
+          },
+          t.name,
+        ),
+      ),
+    );
+  }
+
+  function renderSessions() {
+    $("work-intro").hidden = tab !== WORK_TAB;
+    const group = groupByTree(sessions).find((g) => g.id === tab);
+    $("sessions").replaceChildren(
+      ...(group?.sessions ?? []).map((s) => {
+        const meta = [
+          lengthLabel(s.length_minutes),
+          s.after.length ? `after ${nameList(s.after.map((a) => a.name))}` : "",
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        const side = el("div", { class: "side" });
+        if (s.next)
+          side.append(
+            el(
+              "span",
+              { class: "next" },
+              `${stateLabel(s.next.state)} · ${whenLabel(s.next.starts_at)}`,
+            ),
+          );
+        side.append(
+          el(
+            "button",
+            { class: "primary", type: "button", onclick: () => openRequest(s) },
+            s.next ? "Request another" : "Request",
+          ),
+        );
+        const name = el(
+          "a",
+          {
+            class: "name",
+            href: skillTreeUrl(s.tree_id, s.id),
+            target: "_blank",
+            rel: "noopener",
+          },
+          s.name,
+        );
+        return el(
+          "li",
+          { class: "session" },
+          el(
+            "div",
+            {},
+            name,
+            meta ? el("span", { class: "meta" }, ` · ${meta}`) : null,
+          ),
+          s.summary ? el("p", { class: "summary" }, s.summary) : null,
+          el(
+            "span",
+            { class: "signs" },
+            `Signs off: ${s.signs_off.map((x) => x.name).join(" · ") || "nothing"}`,
+          ),
+          el(
+            "span",
+            { class: "counts" },
+            el("span", { class: "ready" }, `${s.ready} ready`),
+            ` · ${s.done} done · ${s.not_ready} not ready yet`,
+          ),
+          side,
+        );
+      }),
+    );
+  }
+
+  function form(): RequestForm {
+    return {
+      date: input("date").value,
+      start: input("start").value,
+      end: input("end").value,
+      place: input("place").value,
+      atSchool: input("at-school").checked,
+      leader: picks.leader,
+      subjectMentor: picks.subject_mentor,
+      secondMentor: picks.second_mentor,
+      title: input("title").value,
+      subteam: ($("subteam") as HTMLSelectElement).value,
+      boardCardUrl: input("card").value,
+    };
+  }
+
+  function check() {
+    const problem = requestProblem(form(), candidates, kind, new Date());
+    $("problem").textContent = problem;
+    ($("send") as HTMLButtonElement).disabled = Boolean(problem) || !candidates;
+  }
+
+  const PLACE_TITLES: Record<Place, string> = {
+    leader: "Led by",
+    subject_mentor: "Subject mentor",
+    second_mentor: "Second mentor",
+  };
+
+  function placeRule(place: Place): string {
+    if (place === "leader")
+      return kind === "skill"
+        ? "Teaches it: whoever the skill tree's rule allows, students included."
+        : "Any student or mentor.";
+    if (place === "subject_mentor")
+      return kind === "skill"
+        ? "Accountable for the subject, from the skill tree's rule."
+        : "A mentor of the subteam, accountable for the subject.";
+    return "Any mentor with FIRST Youth Protection done.";
+  }
+
+  function renderPlace(place: Place) {
+    const list: Candidate[] = candidates?.[place] ?? [];
+    if (picks[place] && !list.some((c) => c.id === picks[place]))
+      picks[place] = "";
+    const box = $(`place-${place}`);
+    box.replaceChildren(
+      el("span", { class: "place-title" }, PLACE_TITLES[place]),
+      el("p", { class: "place-rule" }, placeRule(place)),
+      ...(list.length
+        ? list.map((c) => {
+            const radio = el("input", {
+              type: "radio",
+              name: place,
+              value: c.id,
+              id: `${place}-${c.id}`,
+              onchange: () => {
+                picks[place] = c.id;
+                check();
+              },
+            }) as HTMLInputElement;
+            radio.checked = picks[place] === c.id;
+            const note = candidateNote(c);
+            return el(
+              "label",
+              { class: "pick", for: `${place}-${c.id}` },
+              radio,
+              el("span", { class: "who" }, c.name),
+              note
+                ? el("span", { class: c.busy ? "note busy" : "note" }, note)
+                : null,
+            );
+          })
+        : [
+            el(
+              "p",
+              { class: "none" },
+              candidates ? "Nobody qualifies for this place yet." : "Loading…",
+            ),
+          ]),
+    );
+  }
+
+  function renderFits() {
+    const fits = candidates?.fits;
+    $("fits").hidden = !fits;
+    if (!fits) return;
+    const body = $("fits-body");
+    if (!fits.ready.length && !fits.not_ready.length && !fits.done.length) {
+      const c = fits.counts;
+      body.replaceChildren(
+        el(
+          "p",
+          {},
+          `${c.ready} ready · ${c.not_ready} not ready yet · ${c.done} already done.`,
+        ),
+      );
+      return;
+    }
+    body.replaceChildren(
+      el(
+        "p",
+        {},
+        el("strong", {}, `Ready · ${fits.ready.length}`),
+        " ",
+        fits.ready.join(", ") || "nobody yet",
+      ),
+      fits.not_ready.length
+        ? el(
+            "div",
+            {},
+            el("strong", {}, `Not ready yet · ${fits.not_ready.length}`),
+            el(
+              "ul",
+              {},
+              ...fits.not_ready.map((p) =>
+                el("li", {}, `${p.name}: needs ${nameList(p.missing)}`),
+              ),
+            ),
+            el(
+              "p",
+              { class: "hint" },
+              "They can still come; their sign-off waits until the missing pieces are done.",
+            ),
+          )
+        : null,
+      fits.done.length
+        ? el(
+            "p",
+            { class: "hint" },
+            `Already done · ${fits.done.length}: ${fits.done.join(", ")}`,
+          )
+        : null,
+    );
+  }
+
+  function renderPeople() {
+    (["leader", "subject_mentor", "second_mentor"] as Place[]).forEach(
+      renderPlace,
+    );
+    $("keys-hint").textContent = input("at-school").checked
+      ? "At the school, one of the two mentors must be a CCSD volunteer to unlock and hold the keys."
+      : "";
+    renderFits();
+    check();
+  }
+
+  // Who may fill each place, for the time in the form when it's complete.
+  async function loadCandidates() {
+    const id = ++fetchCount;
+    const f = form();
+    const t = sessionTimes(f.date, f.start, f.end);
+    const { data, error } = await supabase.rpc("session_candidates", {
+      catalog_session_id: kind === "skill" ? chosen?.id : null,
+      subteam: kind === "work" ? f.subteam : "",
+      starts_at: t ? t.starts_at.toISOString() : null,
+      ends_at: t ? t.ends_at.toISOString() : null,
+    });
+    if (id !== fetchCount) return;
+    if (error) {
+      $("problem").textContent =
+        `Couldn't load who can take part: ${sessionRefusal(error.message)}`;
+      return;
+    }
+    candidates = data as Candidates;
+    renderPeople();
+  }
+
+  function resetForm() {
+    candidates = null;
+    picks.leader = picks.subject_mentor = picks.second_mentor = "";
+    ($("request") as HTMLFormElement).reset();
+    input("end").value = defaultEnd(
+      input("start").value,
+      chosen?.length_minutes ?? null,
+    );
+    renderPeople();
+  }
+
+  function openRequest(s: CatalogSession | null) {
+    chosen = s;
+    kind = s ? "skill" : "work";
+    $("work-fields").hidden = kind !== "work";
+    $("request-title").textContent = s
+      ? `Request ${s.name}`
+      : "Request a work session";
+    $("request-about").replaceChildren(
+      ...(s
+        ? [
+            [lengthLabel(s.length_minutes), s.summary]
+              .filter(Boolean)
+              .join(" · "),
+            " ",
+            el(
+              "a",
+              {
+                href: skillTreeUrl(s.tree_id, s.id),
+                target: "_blank",
+                rel: "noopener",
+              },
+              "See it in the skill tree",
+            ),
+          ]
+        : ["For work on the board, with no skills to sign off."]),
+    );
+    resetForm();
+    show("request");
+    void loadCandidates();
+  }
+
+  async function send(e: Event) {
+    e.preventDefault();
+    check();
+    const f = form();
+    const t = sessionTimes(f.date, f.start, f.end);
+    if (($("send") as HTMLButtonElement).disabled || !t) return;
+    ($("send") as HTMLButtonElement).disabled = true;
+    $("problem").textContent = "Sending…";
+    const { error } = await supabase.rpc("request_session", {
+      kind,
+      starts_at: t.starts_at.toISOString(),
+      ends_at: t.ends_at.toISOString(),
+      place: f.place.trim(),
+      at_school: f.atSchool,
+      leader: f.leader,
+      subject_mentor: f.subjectMentor,
+      second_mentor: f.secondMentor,
+      catalog_session_id: kind === "skill" ? chosen?.id : null,
+      title: kind === "work" ? (f.title ?? "").trim() : "",
+      purpose: kind === "work" ? input("purpose").value.trim() : "",
+      subteam: kind === "work" ? f.subteam : "",
+      note: input("note").value.trim(),
+      board_card_url: kind === "work" ? (f.boardCardUrl ?? "").trim() : "",
+    });
+    if (error) {
+      $("problem").textContent = sessionRefusal(error.message);
+      ($("send") as HTMLButtonElement).disabled = false;
+      return;
+    }
+    const nameOf = (place: Place, id: string) =>
+      candidates?.[place].find((c) => c.id === id)?.name ?? "";
+    $("sent-title").textContent =
+      `${kind === "skill" ? chosen?.name : f.title?.trim()} is requested`;
+    $("sent-line").textContent = askedLine(
+      [
+        { id: f.leader, name: nameOf("leader", f.leader) },
+        {
+          id: f.subjectMentor,
+          name: nameOf("subject_mentor", f.subjectMentor),
+        },
+        { id: f.secondMentor, name: nameOf("second_mentor", f.secondMentor) },
+      ],
+      me,
+    );
+    show("sent");
+    void loadCatalog();
+  }
+
+  async function loadCatalog(): Promise<boolean> {
+    const { data, error } = await supabase.rpc("my_session_catalog");
+    if (error) {
+      status.textContent = `Couldn't load sessions: ${error.message}`;
+      return false;
+    }
+    if (!data?.can_request) {
+      status.textContent = "Mentors and student leads request sessions here.";
+      return false;
+    }
+    sessions = (data.sessions ?? []) as CatalogSession[];
+    subteams = data.subteams ?? [];
+    ($("subteam") as HTMLSelectElement).replaceChildren(
+      el("option", { value: "" }, "Pick a subteam"),
+      ...subteams.map((t) => el("option", { value: t.id }, t.name)),
+    );
+    renderTabs();
+    renderSessions();
+    return true;
+  }
+
+  async function start() {
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) {
+      status.replaceChildren(
+        "Sign in on the ",
+        el("a", { href: "/members/" }, "members page"),
+        " first.",
+      );
+      return;
+    }
+    const { data: linked, error: linkError } =
+      await supabase.rpc("link_my_account");
+    if (linkError || !linked) {
+      status.textContent = linkError
+        ? `Couldn't check your account: ${linkError.message}`
+        : "Your account isn't linked to the roster yet.";
+      return;
+    }
+    me = String(linked);
+    if (!(await loadCatalog())) return;
+    status.textContent = "";
+    show("list");
+  }
+
+  ["date", "start", "end"].forEach((id) =>
+    $(id).addEventListener("change", () => void loadCandidates()),
+  );
+  $("start").addEventListener("change", () => {
+    if (!input("end").value || input("end").value <= input("start").value)
+      input("end").value = defaultEnd(
+        input("start").value,
+        chosen?.length_minutes ?? null,
+      );
+  });
+  $("subteam").addEventListener("change", () => void loadCandidates());
+  ["place", "title", "card", "note", "purpose"].forEach((id) =>
+    $(id).addEventListener("input", check),
+  );
+  $("at-school").addEventListener("change", renderPeople);
+  $("request").addEventListener("submit", send);
+  $("cancel").addEventListener("click", () => show("list"));
+  $("sent-back").addEventListener("click", () => show("list"));
+  $("new-work").addEventListener("click", () => openRequest(null));
+
+  start();
+</script>
