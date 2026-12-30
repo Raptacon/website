@@ -57,9 +57,13 @@ test("banners: a mentor not cleared, training last and not required", () => {
   assert.doesNotMatch(b[1].text, /Mentor access/);
 });
 
-test("banners: a parent's consent has no student note", () => {
-  const [b] = banners({ ...none, missing: ["consent"] });
-  assert.doesNotMatch(b.text, /parent or guardian/);
+test("banners: a parent registers by claiming their student", () => {
+  const [reg, consent] = banners({ ...none, missing: ["register", "consent"] });
+  assert.match(
+    reg.text,
+    /create your account if you don't have one, and claim your student/,
+  );
+  assert.doesNotMatch(consent.text, /parent or guardian/);
 });
 
 test("askedText: nothing until asked", () => {

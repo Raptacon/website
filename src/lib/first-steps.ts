@@ -50,6 +50,11 @@ const STEP_TEXT: Record<Step, string> = {
     "Log into your FIRST Dashboard and finish the role-specific training. It isn't required to mentor, but FIRST asks for it.",
 };
 
+// A parent registers by creating their FIRST account and claiming their
+// student.
+const PARENT_REGISTER =
+  "You haven't finished registering in the FIRST Dashboard. Log into your FIRST Dashboard, create your account if you don't have one, and claim your student on team 3200.";
+
 const MENTOR_ACCESS =
   " Mentor access, like seeing students' progress and signing off skills, starts once your Consent & Release, Youth Protection and screening are all marked.";
 
@@ -71,7 +76,8 @@ export function askedText(at: string | undefined): string {
 export function banners(s: FirstSteps): Banner[] {
   return s.missing
     .map((step) => {
-      let text = STEP_TEXT[step];
+      let text =
+        step === "register" && !s.student ? PARENT_REGISTER : STEP_TEXT[step];
       if (step === "consent" && s.student) text += STUDENT_CONSENT;
       if (s.mentor_pending && ["consent", "ypp", "screening"].includes(step))
         text += MENTOR_ACCESS;

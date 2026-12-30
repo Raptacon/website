@@ -1,6 +1,7 @@
 -- FIRST steps: what the FIRST Dashboard still needs from someone, marked on
 -- the roster by a lead mentor and sent by the roster sync.
---   register   a student isn't registered on the team yet
+--   register   a student isn't registered on the team yet, or a parent hasn't
+--              created their account and claimed their student
 --   consent    Consent and Release isn't on record (students, parents, mentors)
 --   ypp        a mentor hasn't agreed to the Youth Protection Policy this season
 --   screening  a mentor hasn't finished the screening vendor
