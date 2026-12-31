@@ -913,6 +913,15 @@ import Base from "../../layouts/Base.astro";
   }
 
   async function start() {
+    // The team calendar links a session as /members/sessions/?id=<id>: its
+    // own page.
+    const linkedSession = new URLSearchParams(location.search).get("id");
+    if (linkedSession) {
+      location.replace(
+        `/members/session/?id=${encodeURIComponent(linkedSession)}`,
+      );
+      return;
+    }
     const { data } = await supabase.auth.getSession();
     if (!data.session) {
       status.replaceChildren(
@@ -924,13 +933,13 @@ import Base from "../../layouts/Base.astro";
     }
     const { data: linked, error: linkError } =
       await supabase.rpc("link_my_account");
-    if (linkError || !linked) {
+    if (linkError || !linked?.person_id) {
       status.textContent = linkError
         ? `Couldn't check your account: ${linkError.message}`
         : "Your account isn't linked to the roster yet.";
       return;
     }
-    me = String(linked);
+    me = String(linked.person_id);
     if (!(await loadCatalog())) return;
     status.textContent = "";
     show("list");
