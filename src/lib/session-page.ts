@@ -1,0 +1,246 @@
+// A session's own page and its run screen, from session_page(): who came
+// and what to record, in words. No I/O, so it's tested on its own
+// (test/session-page.test.mjs).
+
+export interface PageItem {
+  item: string;
+  part: string;
+  name: string;
+  can_sign: boolean;
+}
+
+export interface PersonItem {
+  status: "done" | "ready" | "blocked";
+  missing: string[];
+  recorded: "passed" | "not_yet" | null;
+}
+
+export interface PagePerson {
+  id: string;
+  name: string;
+  rsvp: "yes" | "no" | null;
+  required: boolean;
+  checked_in_at: string | null;
+  here: boolean;
+  items: PersonItem[];
+}
+
+export interface SessionPage {
+  id: string;
+  title: string;
+  kind: "skill" | "work";
+  tree_name: string;
+  summary: string;
+  note: string;
+  board_card_url: string;
+  starts_at: string;
+  ends_at: string;
+  place: string;
+  at_school: boolean;
+  state: string;
+  cancelled: boolean;
+  places: {
+    place: string;
+    name: string;
+    answer: "asked" | "yes";
+    checked_in_at: string | null;
+  }[];
+  plan: { step: string; minutes: number | null }[];
+  items: PageItem[];
+  runs: boolean;
+  open: boolean;
+  people: PagePerson[] | null;
+  others: { id: string; name: string }[] | null;
+}
+
+// A row on the run screen as the person running it leaves it: whether
+// they're here, and a tick per skill.
+export interface Row {
+  person: PagePerson;
+  here: boolean;
+  ticks: boolean[];
+  // Added by hand: where they stand on the skills shows once saved.
+  added?: boolean;
+}
+
+const PLACE: Record<string, string> = {
+  leader: "leading",
+  subject_mentor: "subject mentor",
+  second_mentor: "second mentor",
+  joined: "mentor",
+};
+
+const TIME = (timeZone?: string) =>
+  new Intl.DateTimeFormat("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone,
+  });
+
+// The rows as the page first shows them: here if already confirmed or
+// checked in, and each skill they're ready for ticked when they're here
+// (or as recorded, once something was).
+export function startRows(people: PagePerson[]): Row[] {
+  return people.map((person) => {
+    const here = person.here || person.checked_in_at !== null;
+    return {
+      person,
+      here,
+      ticks: person.items.map((i) =>
+        i.recorded ? i.recorded === "passed" : here && i.status === "ready",
+      ),
+    };
+  });
+}
+
+// A student added by hand: here, with nothing to sign until saving shows
+// where they stand on the skills.
+export function addedRow(
+  p: { id: string; name: string },
+  itemCount: number,
+): Row {
+  return {
+    person: {
+      id: p.id,
+      name: p.name,
+      rsvp: null,
+      required: false,
+      checked_in_at: null,
+      here: false,
+      items: [],
+    },
+    here: true,
+    ticks: Array.from({ length: itemCount }, () => false),
+    added: true,
+  };
+}
+
+// Ticks after Here changes: each skill they're ready for follows Here, and
+// anything recorded at this session stays as recorded.
+export function ticksFor(row: Row): boolean[] {
+  return row.person.items.map((i) =>
+    i.recorded ? i.recorded === "passed" : row.here && i.status === "ready",
+  );
+}
+
+// What a row says under the name: "Checked in 12:48", "Said they'd come ·
+// not checked in", "Added by hand".
+export function rowNote(row: Row, timeZone?: string): string {
+  const p = row.person;
+  if (row.added) return "Added by hand · save to see their skills";
+  if (p.checked_in_at)
+    return `Checked in ${TIME(timeZone).format(new Date(p.checked_in_at))}`;
+  if (p.here) return "Marked here";
+  if (p.rsvp === "yes") return "Said they'd come · not checked in";
+  if (p.required) return "Asked to come · not checked in";
+  return "Marked here";
+}
+
+// "Here: Riley Park, leading (checked in 12:30) · Casey Blake, second mentor"
+export function hereLine(page: SessionPage, timeZone?: string): string {
+  return page.places
+    .filter((p) => p.answer === "yes")
+    .map((p) => {
+      const when = p.checked_in_at
+        ? ` (checked in ${TIME(timeZone).format(new Date(p.checked_in_at))})`
+        : "";
+      return `${p.name}, ${PLACE[p.place] ?? p.place}${when}`;
+    })
+    .join(" · ");
+}
+
+export interface Recording {
+  // Everyone marked here, for confirm_attendance.
+  here: string[];
+  // Per skill (in page.items order): who passes and who gets "Not yet".
+  passed: string[][];
+  notYet: string[][];
+}
+
+// What saving records: attendance as ticked, and for each skill the
+// signed-in person can sign, a pass for each ticked student here who's ready
+// and not already passed at this session, and a "Not yet" for each unticked
+// one who's here, ready and has nothing recorded yet.
+export function recording(rows: Row[], items: PageItem[]): Recording {
+  const here = rows.filter((r) => r.here);
+  return {
+    here: here.map((r) => r.person.id),
+    passed: items.map((item, i) =>
+      item.can_sign
+        ? here
+            .filter(
+              (r) =>
+                r.ticks[i] &&
+                r.person.items[i]?.status === "ready" &&
+                r.person.items[i]?.recorded !== "passed",
+            )
+            .map((r) => r.person.id)
+        : [],
+    ),
+    notYet: items.map((item, i) =>
+      item.can_sign
+        ? here
+            .filter(
+              (r) =>
+                !r.ticks[i] &&
+                r.person.items[i]?.status === "ready" &&
+                r.person.items[i]?.recorded === null,
+            )
+            .map((r) => r.person.id)
+        : [],
+    ),
+  };
+}
+
+function names(rows: Row[], ids: string[]): string {
+  const list = ids.map(
+    (id) => rows.find((r) => r.person.id === id)?.person.name ?? "",
+  );
+  if (list.length <= 1) return list.join("");
+  return `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`;
+}
+
+// The summary above the save button.
+export function recordingLine(
+  rows: Row[],
+  items: PageItem[],
+  r: Recording,
+): string {
+  const parts: string[] = [];
+  parts.push(
+    r.here.length === 1 ? "1 person here." : `${r.here.length} people here.`,
+  );
+  items.forEach((item, i) => {
+    if (!item.can_sign) return;
+    const bits: string[] = [];
+    if (r.passed[i].length) bits.push(`${r.passed[i].length} pass`);
+    if (r.notYet[i].length)
+      bits.push(`${r.notYet[i].length} not yet (${names(rows, r.notYet[i])})`);
+    if (bits.length) parts.push(`${item.name}: ${bits.join(", ")}.`);
+  });
+  const waiting = rows.filter(
+    (row) => row.here && row.person.items.some((x) => x.status === "blocked"),
+  );
+  if (waiting.length)
+    parts.push(
+      `${names(
+        rows,
+        waiting.map((w) => w.person.id),
+      )} ${waiting.length === 1 ? "isn't" : "aren't"} ready for everything yet, so those skills wait.`,
+    );
+  const cant = items.filter((i) => !i.can_sign).map((i) => i.name);
+  if (cant.length && items.length)
+    parts.push(
+      `You can't sign ${cant.join(" or ")}: its sign-off rule names someone else running the session.`,
+    );
+  return parts.join(" ");
+}
+
+// The save button's label.
+export function saveLabel(r: Recording): string {
+  const signed = new Set([...r.passed.flat(), ...r.notYet.flat()]).size;
+  if (!signed) return "Confirm who came";
+  return signed === 1
+    ? "Confirm who came and sign off 1 person"
+    : `Confirm who came and sign off ${signed} people`;
+}

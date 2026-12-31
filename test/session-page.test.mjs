@@ -1,0 +1,163 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  addedRow,
+  hereLine,
+  recording,
+  recordingLine,
+  rowNote,
+  saveLabel,
+  startRows,
+  ticksFor,
+} from "../src/lib/session-page.ts";
+
+// Invented people only.
+const ready = { status: "ready", missing: [], recorded: null };
+const items = [
+  { item: "base-git", part: "", name: "Git basics", can_sign: true },
+  { item: "t-git-pr", part: "", name: "Pull requests", can_sign: true },
+];
+const people = [
+  {
+    id: "a",
+    name: "Ana Diaz",
+    rsvp: "yes",
+    required: false,
+    checked_in_at: "2027-01-09T19:48:00Z",
+    here: false,
+    items: [ready, ready],
+  },
+  {
+    id: "e",
+    name: "Eli Brooks",
+    rsvp: null,
+    required: false,
+    checked_in_at: "2027-01-09T19:51:00Z",
+    here: false,
+    items: [ready, ready],
+  },
+  {
+    id: "n",
+    name: "Nora Quinn",
+    rsvp: "yes",
+    required: false,
+    checked_in_at: null,
+    here: false,
+    items: [ready, ready],
+  },
+  {
+    id: "s",
+    name: "Sam Okafor",
+    rsvp: null,
+    required: false,
+    checked_in_at: "2027-01-09T19:50:00Z",
+    here: false,
+    items: [
+      { status: "done", missing: [], recorded: null },
+      { status: "blocked", missing: ["GitHub account linked"], recorded: null },
+    ],
+  },
+];
+
+test("startRows: here from check-ins, ready skills ticked for those here", () => {
+  const rows = startRows(people);
+  assert.deepEqual(
+    rows.map((r) => [r.person.id, r.here, r.ticks]),
+    [
+      ["a", true, [true, true]],
+      ["e", true, [true, true]],
+      ["n", false, [false, false]],
+      ["s", true, [false, false]],
+    ],
+  );
+  assert.equal(rowNote(rows[0], "America/Denver"), "Checked in 12:48 PM");
+  assert.equal(rowNote(rows[2]), "Said they'd come · not checked in");
+});
+
+test("recording: passes, not-yets, the summary and the button", () => {
+  const rows = startRows(people);
+  rows[1].ticks[1] = false; // Eli didn't finish pull requests.
+  const r = recording(rows, items);
+  assert.deepEqual(r.here, ["a", "e", "s"]);
+  assert.deepEqual(r.passed, [["a", "e"], ["a"]]);
+  assert.deepEqual(r.notYet, [[], ["e"]]);
+  assert.equal(
+    recordingLine(rows, items, r),
+    "3 people here. Git basics: 2 pass. Pull requests: 1 pass, 1 not yet (Eli Brooks). Sam Okafor isn't ready for everything yet, so those skills wait.",
+  );
+  assert.equal(saveLabel(r), "Confirm who came and sign off 2 people");
+});
+
+test("nothing is recorded twice, and skills someone else signs are left alone", () => {
+  const recorded = people.map((p) =>
+    p.id === "a"
+      ? {
+          ...p,
+          here: true,
+          items: [
+            { ...ready, recorded: "passed" },
+            { ...ready, recorded: "not_yet" },
+          ],
+        }
+      : p,
+  );
+  const rows = startRows(recorded);
+  assert.deepEqual(rows[0].ticks, [true, false]);
+  const onlyFirst = [items[0], { ...items[1], can_sign: false }];
+  const r = recording(rows, onlyFirst);
+  assert.deepEqual(r.passed, [["e"], []]);
+  assert.deepEqual(r.notYet, [[], []]);
+  assert.match(
+    recordingLine(rows, onlyFirst, r),
+    /You can't sign Pull requests: its sign-off rule names someone else running the session\.$/,
+  );
+});
+
+test("an added student counts as here, with nothing to sign until saved", () => {
+  const row = addedRow({ id: "j", name: "Jae Kim" }, 2);
+  assert.equal(rowNote(row), "Added by hand · save to see their skills");
+  const r = recording([row], items);
+  assert.deepEqual(r.here, ["j"]);
+  assert.deepEqual(r.passed, [[], []]);
+  assert.deepEqual(r.notYet, [[], []]);
+  assert.equal(saveLabel(r), "Confirm who came");
+});
+
+test("ticksFor: ready skills follow Here; recorded ones stay", () => {
+  const [row] = startRows([
+    { ...people[0], items: [ready, { ...ready, recorded: "passed" }] },
+  ]);
+  row.here = false;
+  assert.deepEqual(ticksFor(row), [false, true]);
+  row.here = true;
+  assert.deepEqual(ticksFor(row), [true, true]);
+});
+
+test("hereLine: the people running it, with check-in times", () => {
+  const page = {
+    places: [
+      {
+        place: "leader",
+        name: "Kai Morgan",
+        answer: "yes",
+        checked_in_at: "2027-01-09T19:40:00Z",
+      },
+      {
+        place: "subject_mentor",
+        name: "Lena Fischer",
+        answer: "yes",
+        checked_in_at: null,
+      },
+      {
+        place: "second_mentor",
+        name: "Grace Lee",
+        answer: "asked",
+        checked_in_at: null,
+      },
+    ],
+  };
+  assert.equal(
+    hereLine(page, "America/Denver").replace(/\s/g, " "),
+    "Kai Morgan, leading (checked in 12:40 PM) · Lena Fischer, subject mentor",
+  );
+});

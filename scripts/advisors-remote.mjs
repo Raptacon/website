@@ -43,6 +43,7 @@ const API_FUNCTIONS = {
     "the members page: sessions asked of you, with where each place stands",
   coming_up_sessions:
     "the members page: confirmed sessions with how they fit you and RSVPs",
+  session_page: "a session's own page, and its run screen for whoever runs it",
 };
 const isApiFunction = (f) =>
   f.name === "authenticated_security_definer_function_executable" &&

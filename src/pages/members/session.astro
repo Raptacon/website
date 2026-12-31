@@ -1,0 +1,528 @@
+---
+import Base from "../../layouts/Base.astro";
+---
+
+<Base title="Session · Raptacon 3200">
+  <p class="crumbs">
+    <a href="/members/">Members</a> › <a href="/members/sessions/">Sessions</a>›{" "}
+    <span id="crumb">Session</span>
+  </p>
+  <h1 id="title">Session</h1>
+  <p id="status" role="status">
+    Loading…
+  </p>
+
+  <div id="page" hidden>
+    <p class="meta" id="meta"></p>
+    <p class="meta" id="who"></p>
+    <p id="summary"></p>
+    <p class="note" id="note" hidden></p>
+    <p id="card" hidden>
+      <a id="card-link" target="_blank" rel="noopener">
+        The board card
+      </a>
+    </p>
+
+    <section class="box" id="plan-box" hidden>
+      <h2 id="plan-title">The plan</h2>
+      <ol class="plan" id="plan"></ol>
+    </section>
+
+    <section class="box" id="signs-box" hidden>
+      <h2>Signs off</h2>
+      <ul id="signs"></ul>
+    </section>
+
+    <section class="box" id="run" hidden>
+      <div>
+        <h2>Who came, and sign off</h2>
+        <p class="lede" id="run-lede">
+          “Here” starts from check-ins around the session. Everyone here is
+          ticked for each skill they're ready for; untick one someone didn't
+          finish and they get a “Not yet”.
+        </p>
+      </div>
+      <p class="closed" id="closed" hidden>
+        Attendance and sign-offs open 30 minutes before the session starts, once
+        its leader and both mentors have said yes, and stay open until a day
+        after it ends.
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr id="head"></tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <p class="empty" id="no-one" hidden>
+        Nobody has checked in or said they'd come yet.
+      </p>
+      <div class="add" id="add-box">
+        <label for="add">Add someone who didn't check in</label>
+        <div class="add-row">
+          <select id="add"></select>
+          <button type="button" class="secondary" id="add-button">
+            Add
+          </button>
+        </div>
+      </div>
+      <div class="save" id="save-box">
+        <p id="save-line"></p>
+        <div class="add-row">
+          <button type="button" class="primary" id="save">
+            Confirm who came
+          </button>
+        </div>
+        <p class="small" id="save-note">
+          Recorded as signed by you at this session. The roster catches up
+          within 15 minutes.
+        </p>
+        <p class="problem" id="problem" role="status"></p>
+      </div>
+    </section>
+  </div>
+</Base>
+
+<style>
+  h1 {
+    margin: 0.25rem 0 0;
+    font-size: 1.7rem;
+    text-wrap: balance;
+  }
+  h2 {
+    margin: 0;
+    font-size: 1.2rem;
+  }
+  .crumbs {
+    margin: 0.5rem 0 0;
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+  #page {
+    display: grid;
+    gap: 1rem;
+    max-width: 48rem;
+    margin-block: 0.75rem 4rem;
+  }
+  #page[hidden] {
+    display: none;
+  }
+  #page > p {
+    margin: 0;
+  }
+  .meta {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .note {
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.4rem;
+    background: color-mix(in srgb, var(--green) 10%, transparent);
+  }
+  .box {
+    display: grid;
+    gap: 0.75rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--line);
+    border-radius: 0.6rem;
+  }
+  .box[hidden] {
+    display: none;
+  }
+  .lede,
+  .small,
+  .empty,
+  .closed {
+    margin: 0.2rem 0 0;
+    font-size: 0.92rem;
+    color: var(--muted);
+  }
+  .plan {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 0.4rem;
+  }
+  .plan :global(li) {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    gap: 0.6rem;
+  }
+  .plan :global(.min) {
+    text-align: right;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  #signs {
+    margin: 0;
+    padding-left: 1.2rem;
+  }
+  .table-wrap {
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  th,
+  :global(td) {
+    padding: 0.45rem 0.4rem;
+    border-bottom: 1px solid var(--line);
+    text-align: center;
+    vertical-align: middle;
+  }
+  th {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  th:first-child,
+  :global(td:first-child) {
+    text-align: left;
+  }
+  :global(td .name) {
+    font-weight: 600;
+  }
+  :global(td .sub) {
+    display: block;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  :global(td .wait) {
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  :global(td input[type="checkbox"]) {
+    width: 1.3rem;
+    height: 1.3rem;
+    accent-color: var(--green-ink);
+  }
+  .add {
+    display: grid;
+    gap: 0.3rem;
+  }
+  .add label {
+    font-weight: 600;
+    font-size: 0.95rem;
+  }
+  .add-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  select {
+    min-height: 44px;
+    min-width: 12rem;
+    font: inherit;
+  }
+  .save {
+    display: grid;
+    gap: 0.5rem;
+    padding: 0.9rem 1rem;
+    border-radius: 0.5rem;
+    background: color-mix(in srgb, var(--green) 14%, transparent);
+  }
+  .save p {
+    margin: 0;
+  }
+  .primary,
+  .secondary {
+    min-height: 44px;
+    padding: 0 1rem;
+    border-radius: 0.5rem;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .primary {
+    border: 1px solid var(--green);
+    background: var(--green);
+    color: #131611;
+  }
+  .secondary {
+    border: 1px solid var(--line);
+    background: var(--paper);
+    color: var(--ink);
+  }
+  .primary:disabled {
+    opacity: 0.6;
+    cursor: wait;
+  }
+  .problem {
+    color: var(--danger, #9b2c1f);
+  }
+</style>
+
+<script>
+  import { supabase } from "../../lib/supabase";
+  import { lengthLabel, sessionRefusal, stateLabel } from "../../lib/sessions";
+  import { whenLine, whereLine } from "../../lib/asked";
+  import {
+    addedRow,
+    hereLine,
+    recording,
+    recordingLine,
+    rowNote,
+    saveLabel,
+    startRows,
+    ticksFor,
+    type Row,
+    type SessionPage,
+  } from "../../lib/session-page";
+
+  const $ = (id: string) => document.getElementById(id)!;
+  const status = $("status");
+  const id = new URLSearchParams(location.search).get("id") ?? "";
+  let page: SessionPage | null = null;
+  let rows: Row[] = [];
+
+  // Elements are built with textContent only: names come from the roster
+  // and never become markup.
+  function el<K extends keyof HTMLElementTagNameMap>(
+    tag: K,
+    text = "",
+    className = "",
+  ): HTMLElementTagNameMap[K] {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+
+  function renderInfo(p: SessionPage) {
+    document.title = `${p.title} · Raptacon 3200`;
+    $("crumb").textContent = p.title;
+    $("title").textContent = p.title;
+    const state =
+      p.cancelled || p.state !== "confirmed" ? ` · ${stateLabel(p.state)}` : "";
+    $("meta").textContent = `${whenLine(p)} · ${whereLine(p)}${state}`;
+    $("who").textContent = hereLine(p) ? `Running it: ${hereLine(p)}` : "";
+    $("summary").textContent = p.summary;
+    $("note").textContent = p.note;
+    $("note").hidden = !p.note;
+    if (p.board_card_url) {
+      ($("card-link") as HTMLAnchorElement).href = p.board_card_url;
+      $("card").hidden = false;
+    }
+    const total = p.plan.reduce((n, s) => n + (s.minutes ?? 0), 0);
+    $("plan-title").textContent = total
+      ? `The plan · ${lengthLabel(total)}`
+      : "The plan";
+    $("plan").replaceChildren(
+      ...p.plan.map((s) => {
+        const li = el("li");
+        li.append(
+          el("span", lengthLabel(s.minutes), "min"),
+          el("span", s.step),
+        );
+        return li;
+      }),
+    );
+    $("plan-box").hidden = !p.plan.length;
+    $("signs").replaceChildren(...p.items.map((i) => el("li", i.name)));
+    $("signs-box").hidden = !p.items.length;
+  }
+
+  // The run screen's table: a row per student, Here, and a column per skill.
+  function renderRun() {
+    if (!page?.runs || !page.people) {
+      $("run").hidden = true;
+      return;
+    }
+    const p = page;
+    $("run").hidden = false;
+    $("closed").hidden = p.open;
+    $("run-lede").hidden = !p.items.length;
+    const head = [el("th", "Student"), el("th", "Here")];
+    head[0].scope = head[1].scope = "col";
+    for (const item of p.items) {
+      const th = el("th", item.name);
+      th.scope = "col";
+      head.push(th);
+    }
+    $("head").replaceChildren(...head);
+    $("rows").replaceChildren(
+      ...rows.map((row) => {
+        const tr = el("tr");
+        const who = el("td");
+        who.append(
+          el("span", row.person.name, "name"),
+          el("span", rowNote(row), "sub"),
+        );
+        const hereCell = el("td");
+        const here = el("input");
+        here.type = "checkbox";
+        here.checked = row.here;
+        here.disabled = !p.open;
+        here.setAttribute("aria-label", `${row.person.name} is here`);
+        here.addEventListener("change", () => {
+          row.here = here.checked;
+          row.ticks = ticksFor(row);
+          renderRun();
+        });
+        hereCell.append(here);
+        tr.append(who, hereCell);
+        p.items.forEach((item, n) => {
+          const td = el("td");
+          const state = row.person.items[n];
+          if (!state) {
+            td.append(el("span", "After saving", "wait"));
+          } else if (state.status === "done" && !state.recorded) {
+            td.append(el("span", "Has it", "wait"));
+          } else if (state.status === "blocked") {
+            td.append(el("span", `Waits: ${state.missing.join(", ")}`, "wait"));
+          } else {
+            const box = el("input");
+            box.type = "checkbox";
+            box.checked = row.ticks[n];
+            box.disabled =
+              !p.open ||
+              !item.can_sign ||
+              !row.here ||
+              state.recorded === "passed";
+            box.setAttribute(
+              "aria-label",
+              `Pass ${item.name} for ${row.person.name}`,
+            );
+            box.addEventListener("change", () => {
+              row.ticks[n] = box.checked;
+              renderSave();
+            });
+            td.append(box);
+            if (state.recorded)
+              td.append(
+                el(
+                  "span",
+                  state.recorded === "passed" ? " Passed" : " Not yet",
+                  "wait",
+                ),
+              );
+          }
+          tr.append(td);
+        });
+        return tr;
+      }),
+    );
+    $("no-one").hidden = rows.length > 0;
+    const others = (p.others ?? []).filter(
+      (o) => !rows.some((r) => r.person.id === o.id),
+    );
+    const add = $("add") as HTMLSelectElement;
+    const choose = el("option", "Pick a student");
+    choose.value = "";
+    add.replaceChildren(
+      choose,
+      ...others.map((o) => {
+        const opt = el("option", o.name);
+        opt.value = o.id;
+        return opt;
+      }),
+    );
+    $("add-box").hidden = !p.open || !others.length;
+    $("save-box").hidden = !p.open;
+    renderSave();
+  }
+
+  function renderSave() {
+    if (!page) return;
+    const r = recording(rows, page.items);
+    $("save-line").textContent = recordingLine(rows, page.items, r);
+    $("save").textContent = saveLabel(r);
+  }
+
+  async function save() {
+    if (!page) return;
+    const button = $("save") as HTMLButtonElement;
+    const problem = $("problem");
+    problem.textContent = "";
+    button.disabled = true;
+    const r = recording(rows, page.items);
+    const fail = (message: string) => {
+      problem.textContent = sessionRefusal(
+        message.replace(/^signoff refused/, "session refused"),
+      );
+      button.disabled = false;
+    };
+    const attendance = await supabase.rpc("confirm_attendance", {
+      session_id: page.id,
+      people: r.here,
+    });
+    if (attendance.error) return fail(attendance.error.message);
+    for (const [n, item] of page.items.entries()) {
+      for (const [result, people] of [
+        ["passed", r.passed[n]],
+        ["not_yet", r.notYet[n]],
+      ] as const) {
+        if (!people.length) continue;
+        const { error } = await supabase.rpc("record_session_signoffs", {
+          session_id: page.id,
+          item_id: item.item,
+          people,
+          result,
+          part: item.part,
+        });
+        if (error) return fail(error.message);
+      }
+    }
+    button.disabled = false;
+    await load();
+    $("problem").textContent = "Saved.";
+  }
+
+  async function load(): Promise<boolean> {
+    const { data, error } = await supabase.rpc("session_page", {
+      session_id: id,
+    });
+    if (error) {
+      status.textContent = `Couldn't load the session: ${error.message}`;
+      return false;
+    }
+    if (!data) {
+      status.textContent =
+        "That session doesn't exist, or you can't see it yet: a session shows to everyone once its leader and both mentors say yes.";
+      return false;
+    }
+    page = data as SessionPage;
+    rows = startRows(page.people ?? []);
+    renderInfo(page);
+    renderRun();
+    status.textContent = "";
+    $("page").hidden = false;
+    return true;
+  }
+
+  async function start() {
+    if (!/^[0-9a-f-]{36}$/.test(id)) {
+      status.textContent = "This link is missing which session to open.";
+      return;
+    }
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) {
+      status.replaceChildren(
+        "Sign in on the ",
+        Object.assign(el("a", "members page"), { href: "/members/" }),
+        " first.",
+      );
+      return;
+    }
+    const { data: link } = await supabase.rpc("link_my_account");
+    if (!link?.person_id) {
+      status.textContent = "Your account isn't linked to the roster yet.";
+      return;
+    }
+    await load();
+  }
+
+  $("add-button").addEventListener("click", () => {
+    const add = $("add") as HTMLSelectElement;
+    const pick = (page?.others ?? []).find((o) => o.id === add.value);
+    if (!pick || !page) return;
+    rows.push(addedRow(pick, page.items.length));
+    renderRun();
+  });
+  $("save").addEventListener("click", () => void save());
+
+  start();
+</script>

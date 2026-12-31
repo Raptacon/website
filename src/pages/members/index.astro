@@ -678,12 +678,21 @@ import Base from "../../layouts/Base.astro";
     }
   });
 
+  // A session's title, linking to its own page.
+  function sessionTitle(s: { id: string; title: string }): HTMLElement {
+    const h = el("h3");
+    const a = el("a", s.title);
+    a.href = `/members/session/?id=${encodeURIComponent(s.id)}`;
+    h.append(a);
+    return h;
+  }
+
   // One session on the "Asked of you" card: when and where, who asked and
   // where the other places stand, and the answer buttons (or drop out).
   function askCard(s: SessionPlace): HTMLElement {
     const box = el("article", "", waitingOnMe(s) ? "ask waiting" : "ask");
     const head = el("div", "", "ask-head");
-    head.append(el("h3", s.title), el("span", placeLabel(s), "pill"));
+    head.append(sessionTitle(s), el("span", placeLabel(s), "pill"));
     box.append(
       head,
       el("p", `${whenLine(s)} · ${whereLine(s)}`, "when"),
@@ -759,7 +768,7 @@ import Base from "../../layouts/Base.astro";
   function comingUpCard(s: ComingUp): HTMLElement {
     const box = el("article", "", "ask");
     const head = el("div", "", "ask-head");
-    head.append(el("h3", s.title));
+    head.append(sessionTitle(s));
     const pill = fitPill(s);
     if (pill)
       head.append(el("span", pill.text, pill.good ? "pill" : "pill not-yet"));
