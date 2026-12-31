@@ -81,6 +81,64 @@ import Base from "../../layouts/Base.astro";
         <p class="problem" id="problem" role="status"></p>
       </div>
     </section>
+
+    <section class="box" id="edit" hidden>
+      <div>
+        <h2>Change this session</h2>
+        <p class="lede">
+          You requested it, or you're the lead mentor. A new time asks everyone
+          in it again; whoever answered yes gets the question back.
+        </p>
+      </div>
+      <form class="edit-form" id="edit-form">
+        <div class="fields">
+          <label>
+            Date <input type="date" id="edit-date" required />
+          </label>
+          <label>
+            Starts <input type="time" id="edit-start" required />
+          </label>
+          <label>
+            Ends <input type="time" id="edit-end" required />
+          </label>
+        </div>
+        <label class="wide">
+          Where <input type="text" id="edit-place" maxlength="120" required />
+        </label>
+        <label class="wide">
+          Note for everyone coming{" "}
+          <textarea id="edit-note" maxlength="500" rows="2"></textarea>
+        </label>
+        <label>
+          Limit (people){" "}
+          <input
+            type="number"
+            id="edit-capacity"
+            min="1"
+            max="200"
+            inputmode="numeric"
+          />
+        </label>
+        <p class="small" id="edit-line"></p>
+        <div class="add-row">
+          <button type="submit" class="primary" id="edit-save">
+            Save changes
+          </button>
+        </div>
+        <p class="problem" id="edit-problem" role="status"></p>
+      </form>
+
+      <div class="places" id="places-edit"></div>
+
+      <div class="cancel" id="cancel-box">
+        <div class="add-row" id="cancel-row">
+          <button type="button" class="secondary" id="cancel">
+            Cancel this session
+          </button>
+        </div>
+        <p class="problem" id="cancel-problem" role="status"></p>
+      </div>
+    </section>
   </div>
 </Base>
 
@@ -131,7 +189,7 @@ import Base from "../../layouts/Base.astro";
     display: none;
   }
   .lede,
-  .small,
+  :global(.small),
   .empty,
   .closed {
     margin: 0.2rem 0 0;
@@ -207,12 +265,12 @@ import Base from "../../layouts/Base.astro";
     font-weight: 600;
     font-size: 0.95rem;
   }
-  .add-row {
+  :global(.add-row) {
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
   }
-  select {
+  :global(select) {
     min-height: 44px;
     min-width: 12rem;
     font: inherit;
@@ -227,8 +285,8 @@ import Base from "../../layouts/Base.astro";
   .save p {
     margin: 0;
   }
-  .primary,
-  .secondary {
+  :global(.primary),
+  :global(.secondary) {
     min-height: 44px;
     padding: 0 1rem;
     border-radius: 0.5rem;
@@ -236,28 +294,97 @@ import Base from "../../layouts/Base.astro";
     font-weight: 700;
     cursor: pointer;
   }
-  .primary {
+  :global(.primary) {
     border: 1px solid var(--green);
     background: var(--green);
     color: #131611;
   }
-  .secondary {
+  :global(.secondary) {
     border: 1px solid var(--line);
     background: var(--paper);
     color: var(--ink);
   }
-  .primary:disabled {
+  :global(.primary:disabled),
+  :global(.secondary:disabled) {
     opacity: 0.6;
     cursor: wait;
   }
-  .problem {
+  :global(.problem) {
     color: var(--danger, #9b2c1f);
+  }
+  :global(.problem:empty) {
+    display: none;
+  }
+  :global(.label) {
+    font-weight: 600;
+  }
+  .edit-form {
+    display: grid;
+    gap: 0.6rem;
+  }
+  .fields {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem 1rem;
+  }
+  .edit-form label {
+    display: grid;
+    gap: 0.2rem;
+    font-weight: 600;
+    font-size: 0.95rem;
+  }
+  .edit-form input,
+  .edit-form textarea {
+    min-height: 44px;
+    padding: 0 0.5rem;
+    font: inherit;
+    font-weight: 400;
+    border: 1px solid var(--line);
+    border-radius: 0.4rem;
+    background: var(--paper);
+    color: var(--ink);
+  }
+  .edit-form textarea {
+    padding: 0.4rem 0.5rem;
+  }
+  .edit-form .wide input,
+  .edit-form .wide textarea {
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .edit-form input[type="number"] {
+    width: 7rem;
+  }
+  .places {
+    display: grid;
+    gap: 0.75rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--line);
+  }
+  .places :global(.place) {
+    display: grid;
+    gap: 0.3rem;
+  }
+  .places :global(.place p) {
+    margin: 0;
+  }
+  .cancel {
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--line);
+  }
+  .cancel p {
+    margin: 0.3rem 0 0;
   }
 </style>
 
 <script>
   import { supabase } from "../../lib/supabase";
-  import { lengthLabel, sessionRefusal, stateLabel } from "../../lib/sessions";
+  import {
+    lengthLabel,
+    sessionRefusal,
+    sessionTimes,
+    stateLabel,
+  } from "../../lib/sessions";
   import { whenLine, whereLine } from "../../lib/asked";
   import {
     addedRow,
@@ -268,6 +395,10 @@ import Base from "../../layouts/Base.astro";
     saveLabel,
     startRows,
     ticksFor,
+    editProblem,
+    localParts,
+    movesTime,
+    type EditForm,
     type Row,
     type SessionPage,
   } from "../../lib/session-page";
@@ -468,7 +599,8 @@ import Base from "../../layouts/Base.astro";
     }
     button.disabled = false;
     await load();
-    $("problem").textContent = "Saved.";
+    $("save-note").textContent =
+      "Saved. Recorded as signed by you at this session; the roster catches up within 15 minutes.";
   }
 
   async function load(): Promise<boolean> {
@@ -488,9 +620,193 @@ import Base from "../../layouts/Base.astro";
     rows = startRows(page.people ?? []);
     renderInfo(page);
     renderRun();
+    renderEdit();
     status.textContent = "";
     $("page").hidden = false;
     return true;
+  }
+
+  const field = (id: string) => $(id) as HTMLInputElement | HTMLTextAreaElement;
+
+  function editForm(): EditForm {
+    const t = sessionTimes(
+      field("edit-date").value,
+      field("edit-start").value,
+      field("edit-end").value,
+    );
+    return {
+      starts_at: t?.starts_at ?? null,
+      ends_at: t?.ends_at ?? null,
+      place: field("edit-place").value,
+      note: field("edit-note").value,
+      capacity: field("edit-capacity").value,
+    };
+  }
+
+  function checkEdit() {
+    if (!page) return;
+    const f = editForm();
+    const problem = editProblem(f, new Date());
+    $("edit-problem").textContent = problem;
+    ($("edit-save") as HTMLButtonElement).disabled = Boolean(problem);
+    $("edit-line").textContent =
+      !problem && movesTime(page, f)
+        ? "Saving asks the leader and both mentors again, except you."
+        : "";
+  }
+
+  const PLACE_NAMES = {
+    leader: "Leader",
+    subject_mentor: "Subject mentor",
+    second_mentor: "Second mentor",
+  } as const;
+
+  // The edit section: the form filled from the session, a picker per place,
+  // and cancelling.
+  function renderEdit() {
+    const p = page;
+    const open =
+      !!p?.manages && !p.cancelled && new Date(p.ends_at) > new Date();
+    $("edit").hidden = !open;
+    if (!p || !open) return;
+    const start = localParts(p.starts_at);
+    const end = localParts(p.ends_at);
+    field("edit-date").value = start.date;
+    field("edit-start").value = start.time;
+    field("edit-end").value = end.time;
+    field("edit-place").value = p.place;
+    field("edit-note").value = p.note;
+    field("edit-capacity").value = p.capacity ? String(p.capacity) : "";
+    checkEdit();
+
+    $("places-edit").replaceChildren(
+      ...(Object.keys(PLACE_NAMES) as (keyof typeof PLACE_NAMES)[]).map(
+        (place) => {
+          const box = el("div", "", "place");
+          const now = p.places.find((x) => x.place === place);
+          box.append(
+            el("span", PLACE_NAMES[place], "label"),
+            el(
+              "p",
+              now
+                ? `${now.name}: ${now.answer === "yes" ? "said yes" : "hasn't answered"}`
+                : "Nobody asked yet",
+              "small",
+            ),
+          );
+          if (now?.answer === "yes") {
+            box.append(
+              el(
+                "p",
+                "They said yes, so they drop out on their members page before you can ask someone else.",
+                "small",
+              ),
+            );
+            return box;
+          }
+          const row = el("div", "", "add-row");
+          const pick = el("select");
+          pick.setAttribute(
+            "aria-label",
+            `Ask someone else to be the ${PLACE_NAMES[place].toLowerCase()}`,
+          );
+          const blank = el("option", "Ask someone else");
+          blank.value = "";
+          pick.append(
+            blank,
+            ...(p.candidates?.[place] ?? [])
+              .filter((c) => c.name !== now?.name)
+              .map((c) => {
+                const notes = [
+                  c.ccsd ? "CCSD volunteer" : "",
+                  c.busy ? "busy then" : "",
+                ]
+                  .filter(Boolean)
+                  .join(", ");
+                const opt = el(
+                  "option",
+                  notes ? `${c.name} (${notes})` : c.name,
+                );
+                opt.value = c.id;
+                return opt;
+              }),
+          );
+          const ask = el("button", "Ask", "secondary");
+          ask.type = "button";
+          const problem = el("p", "", "problem");
+          problem.setAttribute("role", "status");
+          ask.addEventListener("click", async () => {
+            if (!pick.value) return;
+            ask.disabled = true;
+            const { error } = await supabase.rpc("ask_session_person", {
+              session_id: p.id,
+              place,
+              person: pick.value,
+            });
+            ask.disabled = false;
+            if (error) {
+              problem.textContent = sessionRefusal(error.message);
+              return;
+            }
+            await load();
+          });
+          row.append(pick, ask);
+          box.append(row, problem);
+          return box;
+        },
+      ),
+    );
+
+    const cancel = el("button", "Cancel this session", "secondary");
+    cancel.type = "button";
+    cancel.addEventListener("click", () => {
+      const sure = el("button", `Cancel ${p.title}`, "primary");
+      const keep = el("button", "Keep it", "secondary");
+      sure.type = keep.type = "button";
+      keep.addEventListener("click", () =>
+        $("cancel-row").replaceChildren(cancel),
+      );
+      sure.addEventListener("click", async () => {
+        sure.disabled = true;
+        const { error } = await supabase.rpc("cancel_session", {
+          session_id: p.id,
+        });
+        if (error) {
+          sure.disabled = false;
+          $("cancel-problem").textContent = sessionRefusal(error.message);
+          return;
+        }
+        await load();
+      });
+      $("cancel-row").replaceChildren(sure, keep);
+      sure.focus();
+    });
+    $("cancel-row").replaceChildren(cancel);
+  }
+
+  async function saveEdit(e: Event) {
+    e.preventDefault();
+    if (!page) return;
+    const f = editForm();
+    if (editProblem(f, new Date())) return checkEdit();
+    const button = $("edit-save") as HTMLButtonElement;
+    button.disabled = true;
+    const { error } = await supabase.rpc("change_session", {
+      session_id: page.id,
+      starts_at: f.starts_at!.toISOString(),
+      ends_at: f.ends_at!.toISOString(),
+      place: f.place.trim(),
+      note: f.note.trim(),
+      capacity: f.capacity.trim() ? Number(f.capacity) : null,
+    });
+    button.disabled = false;
+    if (error) {
+      $("edit-problem").textContent = sessionRefusal(error.message);
+      return;
+    }
+    await load();
+    $("edit-line").textContent =
+      "Saved. The team calendar catches up within 15 minutes.";
   }
 
   async function start() {
@@ -523,6 +839,15 @@ import Base from "../../layouts/Base.astro";
     renderRun();
   });
   $("save").addEventListener("click", () => void save());
+  $("edit-form").addEventListener("submit", (e) => void saveEdit(e));
+  [
+    "edit-date",
+    "edit-start",
+    "edit-end",
+    "edit-place",
+    "edit-note",
+    "edit-capacity",
+  ].forEach((id) => $(id).addEventListener("input", checkEdit));
 
   start();
 </script>

@@ -2,6 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   addedRow,
+  editProblem,
+  localParts,
+  movesTime,
   hereLine,
   recording,
   recordingLine,
@@ -160,4 +163,51 @@ test("hereLine: the people running it, with check-in times", () => {
     hereLine(page, "America/Denver").replace(/\s/g, " "),
     "Kai Morgan, leading (checked in 12:40 PM) · Lena Fischer, subject mentor",
   );
+});
+
+test("editProblem and movesTime", () => {
+  const now = new Date("2027-01-01T00:00:00Z");
+  const f = {
+    starts_at: new Date("2027-01-09T20:00:00Z"),
+    ends_at: new Date("2027-01-09T22:00:00Z"),
+    place: "Shop",
+    note: "",
+    capacity: "",
+  };
+  assert.equal(editProblem(f, now), "");
+  assert.equal(
+    editProblem({ ...f, starts_at: null }, now),
+    "Pick the date, and when it starts and ends.",
+  );
+  assert.equal(
+    editProblem({ ...f, ends_at: f.starts_at }, now),
+    "It ends after it starts.",
+  );
+  assert.equal(editProblem({ ...f, place: " " }, now), "Say where it is.");
+  assert.equal(
+    editProblem({ ...f, capacity: "0" }, now),
+    "The limit is between 1 and 200.",
+  );
+  assert.equal(
+    editProblem({ ...f, capacity: "ten" }, now),
+    "The limit is a whole number, or leave it empty.",
+  );
+  assert.equal(
+    editProblem(f, new Date("2027-02-01T00:00:00Z")),
+    "Pick a time in the future.",
+  );
+  const page = {
+    starts_at: "2027-01-09T20:00:00Z",
+    ends_at: "2027-01-09T22:00:00Z",
+  };
+  assert.equal(movesTime(page, f), false);
+  assert.equal(
+    movesTime(page, { ...f, ends_at: new Date("2027-01-09T23:00:00Z") }),
+    true,
+  );
+});
+
+test("localParts: the form's date and time fields", () => {
+  const p = localParts(new Date(2027, 0, 9, 13, 5).toISOString());
+  assert.deepEqual(p, { date: "2027-01-09", time: "13:05" });
 });
