@@ -39,6 +39,7 @@ export interface SessionPage {
   at_school: boolean;
   state: string;
   cancelled: boolean;
+  cancel_reason: string | null;
   places: {
     place: string;
     name: string;

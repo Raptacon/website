@@ -15,6 +15,7 @@ import Base from "../../layouts/Base.astro";
   <div id="page" hidden>
     <p class="meta" id="meta"></p>
     <p class="meta" id="who"></p>
+    <p class="cancelled" id="cancelled" hidden></p>
     <p id="summary"></p>
     <p class="note" id="note" hidden></p>
     <p id="card" hidden>
@@ -172,6 +173,9 @@ import Base from "../../layouts/Base.astro";
   .meta {
     color: var(--muted);
     font-variant-numeric: tabular-nums;
+  }
+  .cancelled {
+    font-weight: 600;
   }
   .note {
     padding: 0.5rem 0.75rem;
@@ -375,6 +379,25 @@ import Base from "../../layouts/Base.astro";
   .cancel p {
     margin: 0.3rem 0 0;
   }
+  .cancel :global(label) {
+    display: grid;
+    gap: 0.2rem;
+    width: 100%;
+    font-weight: 600;
+    font-size: 0.95rem;
+  }
+  .cancel :global(textarea) {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 44px;
+    padding: 0.4rem 0.5rem;
+    font: inherit;
+    font-weight: 400;
+    border: 1px solid var(--line);
+    border-radius: 0.4rem;
+    background: var(--paper);
+    color: var(--ink);
+  }
 </style>
 
 <script>
@@ -435,6 +458,10 @@ import Base from "../../layouts/Base.astro";
       p.cancelled || p.state !== "confirmed" ? ` · ${stateLabel(p.state)}` : "";
     $("meta").textContent = `${whenLine(p)} · ${whereLine(p)}${state}`;
     $("who").textContent = hereLine(p) ? `Running it: ${hereLine(p)}` : "";
+    $("cancelled").textContent = p.cancel_reason
+      ? `Cancelled: ${p.cancel_reason}`
+      : "";
+    $("cancelled").hidden = !(p.cancelled && p.cancel_reason);
     $("summary").textContent = p.summary;
     $("note").textContent = p.note;
     $("note").hidden = !p.note;
@@ -774,6 +801,15 @@ import Base from "../../layouts/Base.astro";
       const sure = el("button", `Cancel ${p.title}`, "primary");
       const keep = el("button", "Keep it", "secondary");
       sure.type = keep.type = "button";
+      const label = el(
+        "label",
+        "Reason (optional; everyone signed up sees it)",
+      );
+      const reason = el("textarea");
+      reason.id = "cancel-reason";
+      reason.maxLength = 500;
+      reason.rows = 2;
+      label.append(reason);
       keep.addEventListener("click", () =>
         $("cancel-row").replaceChildren(cancel),
       );
@@ -781,6 +817,7 @@ import Base from "../../layouts/Base.astro";
         sure.disabled = true;
         const { error } = await supabase.rpc("cancel_session", {
           session_id: p.id,
+          reason: reason.value.trim(),
         });
         if (error) {
           sure.disabled = false;
@@ -789,8 +826,8 @@ import Base from "../../layouts/Base.astro";
         }
         await load();
       });
-      $("cancel-row").replaceChildren(sure, keep);
-      sure.focus();
+      $("cancel-row").replaceChildren(label, sure, keep);
+      reason.focus();
     });
     $("cancel-row").replaceChildren(cancel);
   }
