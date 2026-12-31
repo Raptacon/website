@@ -300,3 +300,37 @@ export function movesTime(page: SessionPage, f: EditForm): boolean {
       f.ends_at.getTime() !== new Date(page.ends_at).getTime())
   );
 }
+
+// Whether the form differs from the session as saved: the time, the place
+// or note (ignoring spaces around them), or the limit.
+export function editChanged(page: SessionPage, f: EditForm): boolean {
+  const cap = f.capacity.trim();
+  return (
+    movesTime(page, f) ||
+    !f.starts_at ||
+    !f.ends_at ||
+    f.place.trim() !== page.place ||
+    f.note.trim() !== (page.note ?? "") ||
+    (cap ? Number(cap) : null) !== (page.capacity ?? null)
+  );
+}
+
+// The run screen's rows as one string, to tell whether anything changed
+// since the page loaded: who's here, each tick, and who was added.
+export function rowsKey(rows: Row[]): string {
+  return JSON.stringify(
+    rows.map((r) => [r.person.id, r.here, r.ticks, !!r.added]),
+  );
+}
+
+// Whether "Confirm who came" can be pressed: always before attendance is
+// first confirmed (saving is what confirms it), then only once something
+// changed.
+export function runSaveEnabled(
+  page: SessionPage,
+  rows: Row[],
+  loadedKey: string,
+): boolean {
+  const confirmed = (page.people ?? []).some((p) => p.here);
+  return !confirmed || rowsKey(rows) !== loadedKey;
+}

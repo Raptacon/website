@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   addedRow,
+  editChanged,
   editProblem,
   localParts,
   movesTime,
@@ -9,6 +10,8 @@ import {
   recording,
   recordingLine,
   rowNote,
+  rowsKey,
+  runSaveEnabled,
   saveLabel,
   startRows,
   ticksFor,
@@ -210,4 +213,55 @@ test("editProblem and movesTime", () => {
 test("localParts: the form's date and time fields", () => {
   const p = localParts(new Date(2027, 0, 9, 13, 5).toISOString());
   assert.deepEqual(p, { date: "2027-01-09", time: "13:05" });
+});
+
+test("editChanged: only a real change counts, and changing back doesn't", () => {
+  const page = {
+    starts_at: "2027-01-09T20:00:00Z",
+    ends_at: "2027-01-09T22:00:00Z",
+    place: "Shop",
+    note: "Bring a laptop.",
+    capacity: 12,
+  };
+  const f = {
+    starts_at: new Date(page.starts_at),
+    ends_at: new Date(page.ends_at),
+    place: " Shop ",
+    note: "Bring a laptop.",
+    capacity: "12",
+  };
+  assert.equal(editChanged(page, f), false);
+  assert.equal(editChanged(page, { ...f, place: "Room 112" }), true);
+  assert.equal(editChanged(page, { ...f, note: "" }), true);
+  assert.equal(editChanged(page, { ...f, capacity: "" }), true);
+  assert.equal(
+    editChanged({ ...page, capacity: null }, { ...f, capacity: " " }),
+    false,
+  );
+  assert.equal(
+    editChanged(page, { ...f, ends_at: new Date("2027-01-09T23:00:00Z") }),
+    true,
+  );
+  assert.equal(editChanged(page, { ...f, starts_at: null }), true);
+});
+
+test("runSaveEnabled: open until attendance is confirmed, then only after a change", () => {
+  const page = { people };
+  const rows = startRows(people);
+  const loaded = rowsKey(rows);
+  assert.equal(
+    runSaveEnabled(page, rows, loaded),
+    true,
+    "nothing confirmed yet",
+  );
+  const confirmed = {
+    people: people.map((p) => ({ ...p, here: p.id === "a" })),
+  };
+  assert.equal(runSaveEnabled(confirmed, rows, loaded), false);
+  rows[1].ticks[1] = false;
+  assert.equal(runSaveEnabled(confirmed, rows, loaded), true);
+  rows[1].ticks[1] = true;
+  assert.equal(runSaveEnabled(confirmed, rows, loaded), false, "changed back");
+  rows.push(addedRow({ id: "j", name: "Jae Kim" }, 2));
+  assert.equal(runSaveEnabled(confirmed, rows, loaded), true);
 });

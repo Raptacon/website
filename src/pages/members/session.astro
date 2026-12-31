@@ -395,8 +395,11 @@ import Base from "../../layouts/Base.astro";
     saveLabel,
     startRows,
     ticksFor,
+    editChanged,
     editProblem,
     localParts,
+    rowsKey,
+    runSaveEnabled,
     movesTime,
     type EditForm,
     type Row,
@@ -408,6 +411,8 @@ import Base from "../../layouts/Base.astro";
   const id = new URLSearchParams(location.search).get("id") ?? "";
   let page: SessionPage | null = null;
   let rows: Row[] = [];
+  // The run screen as loaded, to tell whether anything changed since.
+  let loadedKey = "";
 
   // Elements are built with textContent only: names come from the roster
   // and never become markup.
@@ -561,6 +566,11 @@ import Base from "../../layouts/Base.astro";
     const r = recording(rows, page.items);
     $("save-line").textContent = recordingLine(rows, page.items, r);
     $("save").textContent = saveLabel(r);
+    ($("save") as HTMLButtonElement).disabled = !runSaveEnabled(
+      page,
+      rows,
+      loadedKey,
+    );
   }
 
   async function save() {
@@ -597,7 +607,6 @@ import Base from "../../layouts/Base.astro";
         if (error) return fail(error.message);
       }
     }
-    button.disabled = false;
     await load();
     $("save-note").textContent =
       "Saved. Recorded as signed by you at this session; the roster catches up within 15 minutes.";
@@ -618,6 +627,7 @@ import Base from "../../layouts/Base.astro";
     }
     page = data as SessionPage;
     rows = startRows(page.people ?? []);
+    loadedKey = rowsKey(rows);
     renderInfo(page);
     renderRun();
     renderEdit();
@@ -646,11 +656,12 @@ import Base from "../../layouts/Base.astro";
   function checkEdit() {
     if (!page) return;
     const f = editForm();
-    const problem = editProblem(f, new Date());
+    const changed = editChanged(page, f);
+    const problem = changed ? editProblem(f, new Date()) : "";
     $("edit-problem").textContent = problem;
-    ($("edit-save") as HTMLButtonElement).disabled = Boolean(problem);
+    ($("edit-save") as HTMLButtonElement).disabled = !changed || !!problem;
     $("edit-line").textContent =
-      !problem && movesTime(page, f)
+      changed && !problem && movesTime(page, f)
         ? "Saving asks the leader and both mentors again, except you."
         : "";
   }
@@ -788,7 +799,7 @@ import Base from "../../layouts/Base.astro";
     e.preventDefault();
     if (!page) return;
     const f = editForm();
-    if (editProblem(f, new Date())) return checkEdit();
+    if (!editChanged(page, f) || editProblem(f, new Date())) return checkEdit();
     const button = $("edit-save") as HTMLButtonElement;
     button.disabled = true;
     const { error } = await supabase.rpc("change_session", {
@@ -799,8 +810,8 @@ import Base from "../../layouts/Base.astro";
       note: f.note.trim(),
       capacity: f.capacity.trim() ? Number(f.capacity) : null,
     });
-    button.disabled = false;
     if (error) {
+      button.disabled = false;
       $("edit-problem").textContent = sessionRefusal(error.message);
       return;
     }
@@ -848,6 +859,21 @@ import Base from "../../layouts/Base.astro";
     "edit-note",
     "edit-capacity",
   ].forEach((id) => $(id).addEventListener("input", checkEdit));
+
+  // Changes not saved yet: the edit form differs from the session, or the
+  // run screen from how it loaded.
+  function unsaved(): boolean {
+    if (!page) return false;
+    return (
+      (!$("edit").hidden && editChanged(page, editForm())) ||
+      (!$("run").hidden && !$("save-box").hidden && rowsKey(rows) !== loadedKey)
+    );
+  }
+  window.addEventListener("beforeunload", (e) => {
+    if (!unsaved()) return;
+    e.preventDefault();
+    e.returnValue = "";
+  });
 
   start();
 </script>
