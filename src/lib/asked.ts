@@ -72,7 +72,10 @@ export function placeLabel(s: SessionPlace): string {
 }
 
 // "Sat, Jan 9 · 1:00 – 3:00 PM", in timeZone (the browser's by default).
-export function whenLine(s: SessionPlace, timeZone?: string): string {
+export function whenLine(
+  s: { starts_at: string; ends_at: string },
+  timeZone?: string,
+): string {
   const start = new Date(s.starts_at);
   const end = new Date(s.ends_at);
   const day = new Intl.DateTimeFormat("en-US", {
@@ -90,7 +93,7 @@ export function whenLine(s: SessionPlace, timeZone?: string): string {
 }
 
 // "At the school: Shop" or "Shop".
-export function whereLine(s: SessionPlace): string {
+export function whereLine(s: { at_school: boolean; place: string }): string {
   return s.at_school ? `At the school: ${s.place}` : s.place;
 }
 
