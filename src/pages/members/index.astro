@@ -47,6 +47,13 @@ import Base from "../../layouts/Base.astro";
         Why am I seeing this?
       </button>
     </section>
+    <section id="asked" class="card" hidden>
+      <h2>Asked of you</h2>
+      <p class="lede">
+        Sessions you've been asked to help run, and the ones you said yes to.
+      </p>
+      <div id="asked-list" class="asked-list"></div>
+    </section>
     <section id="first-waiting" class="card" hidden>
       <h2>Waiting for a lead mentor's check</h2>
       <p class="lede">
@@ -258,6 +265,75 @@ import Base from "../../layouts/Base.astro";
   .notice h2 {
     margin: 0;
     font-size: 1.1rem;
+  }
+  .asked-list {
+    display: grid;
+    gap: 0.75rem;
+  }
+  :global(.ask) {
+    display: grid;
+    gap: 0.4rem;
+    padding: 0.9rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: 0.5rem;
+  }
+  :global(.ask.waiting) {
+    border-color: var(--green-ink);
+    border-width: 2px;
+  }
+  :global(.ask-head) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 0.75rem;
+  }
+  :global(.ask-head h3) {
+    margin: 0;
+    font-size: 1.05rem;
+  }
+  :global(.ask .pill) {
+    font-size: 0.85rem;
+    font-weight: 600;
+    padding: 0.1rem 0.6rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--green) 22%, transparent);
+  }
+  :global(.ask p) {
+    margin: 0;
+  }
+  :global(.ask .when) {
+    font-variant-numeric: tabular-nums;
+  }
+  :global(.ask .small) {
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+  :global(.ask .actions) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+  }
+  :global(.ask .actions button) {
+    min-height: 44px;
+    padding: 0 1rem;
+    border: 1px solid var(--green);
+    border-radius: 0.5rem;
+    background: var(--green);
+    color: #131611;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  :global(.ask .actions button.secondary) {
+    border-color: var(--line);
+    background: var(--paper);
+    color: var(--ink);
+  }
+  :global(.ask .actions button:disabled) {
+    opacity: 0.6;
+    cursor: wait;
   }
   /* A FIRST step nobody needs to take part (role-specific training). */
   .notice.optional {
@@ -493,6 +569,17 @@ import Base from "../../layouts/Base.astro";
     type SkillStatus,
   } from "../../lib/progress";
   import {
+    askedLine,
+    nextLine,
+    othersLine,
+    placeLabel,
+    waitingOnMe,
+    whenLine,
+    whereLine,
+    type SessionPlace,
+  } from "../../lib/asked";
+  import { sessionRefusal } from "../../lib/sessions";
+  import {
     banners,
     DASHBOARD_URL,
     studentLine,
@@ -523,6 +610,7 @@ import Base from "../../layouts/Base.astro";
   const firstSteps = document.getElementById("first-steps")!;
   const firstStudents = document.getElementById("first-students")!;
   const firstWaiting = document.getElementById("first-waiting")!;
+  const askedCard = document.getElementById("asked")!;
   const signoffLink = document.getElementById("signoff-link")!;
   const sessionsLink = document.getElementById("sessions-link")!;
   const readyCard = document.getElementById("ready")!;
@@ -554,6 +642,81 @@ import Base from "../../layouts/Base.astro";
       button.textContent = "Select the text below and copy it";
     }
   });
+
+  // One session on the "Asked of you" card: when and where, who asked and
+  // where the other places stand, and the answer buttons (or drop out).
+  function askCard(s: SessionPlace): HTMLElement {
+    const box = el("article", "", waitingOnMe(s) ? "ask waiting" : "ask");
+    const head = el("div", "", "ask-head");
+    head.append(el("h3", s.title), el("span", placeLabel(s), "pill"));
+    box.append(
+      head,
+      el("p", `${whenLine(s)} · ${whereLine(s)}`, "when"),
+      el("p", askedLine(s)),
+    );
+    const others = othersLine(s);
+    if (others) box.append(el("p", others, "small"));
+    if (s.note) box.append(el("p", s.note, "small"));
+    const actions = el("div", "", "actions");
+    const problem = el("p", "", "small");
+    problem.setAttribute("role", "status");
+    // Answers every place of theirs that answer applies to, in order.
+    const answer = async (
+      value: "yes" | "no",
+      buttons: HTMLButtonElement[],
+    ) => {
+      buttons.forEach((b) => (b.disabled = true));
+      const places = s.mine.filter((m) =>
+        value === "yes" ? m.answer === "asked" : true,
+      );
+      for (const m of places) {
+        const { error } = await supabase.rpc("answer_session", {
+          session_id: s.id,
+          place: m.place,
+          answer: value,
+        });
+        if (error) {
+          buttons.forEach((b) => (b.disabled = false));
+          problem.textContent = sessionRefusal(error.message);
+          return;
+        }
+      }
+      void renderAsked(renderCount);
+    };
+    if (waitingOnMe(s)) {
+      const yes = el("button", "I'll be there");
+      const no = el("button", "Can't make it", "secondary");
+      yes.type = no.type = "button";
+      yes.addEventListener("click", () => answer("yes", [yes, no]));
+      no.addEventListener("click", () => answer("no", [yes, no]));
+      actions.append(yes, no);
+    } else {
+      const drop = el("button", "Drop out", "secondary");
+      drop.type = "button";
+      drop.addEventListener("click", () => {
+        const sure = el("button", `Drop out of ${s.title}`);
+        const keep = el("button", "Keep my place", "secondary");
+        sure.type = keep.type = "button";
+        sure.addEventListener("click", () => answer("no", [sure, keep]));
+        keep.addEventListener("click", () => actions.replaceChildren(drop));
+        actions.replaceChildren(sure, keep);
+        sure.focus();
+      });
+      actions.append(drop);
+    }
+    box.append(actions, el("p", nextLine(s), "small"), problem);
+    return box;
+  }
+
+  async function renderAsked(renderId: number) {
+    const { data } = await supabase.rpc("my_session_places");
+    if (renderId !== renderCount) return;
+    const list = (data ?? []) as SessionPlace[];
+    document
+      .getElementById("asked-list")!
+      .replaceChildren(...list.map(askCard));
+    askedCard.hidden = !list.length;
+  }
 
   // FIRST steps: a banner for each of theirs left, a parent's line for each
   // student, and for lead mentors, who asked for a check.
@@ -659,6 +822,7 @@ import Base from "../../layouts/Base.astro";
       firstSteps.replaceChildren();
       firstStudents.hidden = true;
       firstWaiting.hidden = true;
+      askedCard.hidden = true;
       signoffLink.hidden = true;
       sessionsLink.hidden = true;
       unlinkedNotice.hidden = true;
@@ -1175,6 +1339,8 @@ import Base from "../../layouts/Base.astro";
     greeting.textContent = `Hello, ${person?.display_name ?? "there"}.`;
     // What the FIRST Dashboard still needs from them (and their students).
     void renderFirstSteps(renderId);
+    // Sessions they were asked to help run, or said yes to.
+    void renderAsked(renderId);
     // A parent whose student's sign-up doesn't name their email.
     unlinkedNotice.hidden = !person?.parent_unlinked;
     // Mentors and student leads request sessions.
