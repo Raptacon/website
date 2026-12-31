@@ -1,10 +1,11 @@
 -- Correcting a session from its page: who may, who can fill each place, a
--- new time asking everyone again, asking someone else, and cancelling.
+-- new time asking everyone again, asking someone else, cancelling and
+-- restoring.
 -- Starts from the invented seed people plus one invented mentor; everything
 -- rolls back at the end.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(11);
+select plan(15);
 
 -- Jordan (programming lead) requests Git day away from the school: Avery
 -- (student, passed Git basics) leads, Riley (programming mentor) is the
@@ -94,6 +95,34 @@ select is(
   (select e ->> 'cancel_reason' from jsonb_array_elements(public.discord_sessions()) e
    where e ->> 'id' = current_setting('test.session')),
   'The shop is closed for snow.', 'the Discord sync gets the reason');
+reset role;
+
+-- Riley had said yes again; only Jordan may restore it, and Riley is asked again.
+update public.session_people set answer = 'yes', answered_at = now()
+where session_id = current_setting('test.session')::uuid and place = 'subject_mentor';
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "bbbbbbbb-0000-4000-8000-000000000005", "role": "authenticated"}';
+select throws_like($$select public.restore_session(current_setting('test.session')::uuid)$$,
+  '%session refused (not-allowed)%', 'someone in a place can''t restore it');
+set local request.jwt.claims = '{"sub": "bbbbbbbb-0000-4000-8000-000000000002", "role": "authenticated"}';
+select public.restore_session(current_setting('test.session')::uuid);
+select is(
+  (select jsonb_build_object('cancelled', p -> 'cancelled', 'reason', p -> 'cancel_reason',
+     'riley', (select e ->> 'answer' from jsonb_array_elements(p -> 'places') e where e ->> 'place' = 'subject_mentor'))
+   from public.session_page(current_setting('test.session')::uuid) p),
+  '{"cancelled": false, "reason": null, "riley": "asked"}'::jsonb,
+  'whoever requested it restores it, and whoever said yes is asked again');
+select throws_like($$select public.restore_session(current_setting('test.session')::uuid)$$,
+  '%session refused (not-cancelled)%', 'only a cancelled session can be restored');
+reset role;
+
+-- Once it has started, it stays cancelled.
+update public.sessions set cancelled_at = now(), starts_at = now() - interval '1 hour', ends_at = now() + interval '1 hour'
+where id = current_setting('test.session')::uuid;
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "bbbbbbbb-0000-4000-8000-000000000002", "role": "authenticated"}';
+select throws_like($$select public.restore_session(current_setting('test.session')::uuid)$$,
+  '%session refused (closed)%', 'a session that has started can''t be restored');
 reset role;
 
 select * from finish();
