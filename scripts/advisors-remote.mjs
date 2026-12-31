@@ -30,6 +30,7 @@ const API_FUNCTIONS = {
   set_session_required: "the requester marks people required",
   change_session: "the requester changes time, place or note",
   cancel_session: "the requester cancels",
+  restore_session: "the requester restores a cancelled session",
   confirm_attendance: "whoever runs the session confirms who came",
   record_session_signoffs: "sign-offs at a session, through record_signoffs",
   session_state: "what a visible session is waiting for",

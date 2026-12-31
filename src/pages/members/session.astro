@@ -83,6 +83,18 @@ import Base from "../../layouts/Base.astro";
       </div>
     </section>
 
+    <section class="box" id="restore" hidden>
+      <div>
+        <h2>Restore this session</h2>
+        <p class="lede">
+          Cancelled by mistake? Restoring puts it back on. Everyone who said yes
+          is asked to confirm again, except you; RSVPs stay.
+        </p>
+      </div>
+      <div class="add-row" id="restore-row"></div>
+      <p class="problem" id="restore-problem" role="status"></p>
+    </section>
+
     <section class="box" id="edit" hidden>
       <div>
         <h2>Change this session</h2>
@@ -658,6 +670,7 @@ import Base from "../../layouts/Base.astro";
     renderInfo(page);
     renderRun();
     renderEdit();
+    renderRestore();
     status.textContent = "";
     $("page").hidden = false;
     return true;
@@ -698,6 +711,31 @@ import Base from "../../layouts/Base.astro";
     subject_mentor: "Subject mentor",
     second_mentor: "Second mentor",
   } as const;
+
+  // Restoring a cancelled session, for whoever manages it, until it starts.
+  function renderRestore() {
+    const p = page;
+    const open =
+      !!p?.manages && p.cancelled && new Date(p.starts_at) > new Date();
+    $("restore").hidden = !open;
+    if (!p || !open) return;
+    const restore = el("button", `Restore ${p.title}`, "primary");
+    restore.type = "button";
+    restore.addEventListener("click", async () => {
+      restore.disabled = true;
+      $("restore-problem").textContent = "";
+      const { error } = await supabase.rpc("restore_session", {
+        session_id: p.id,
+      });
+      if (error) {
+        restore.disabled = false;
+        $("restore-problem").textContent = sessionRefusal(error.message);
+        return;
+      }
+      await load();
+    });
+    $("restore-row").replaceChildren(restore);
+  }
 
   // The edit section: the form filled from the session, a picker per place,
   // and cancelling.
