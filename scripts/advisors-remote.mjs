@@ -41,6 +41,8 @@ const API_FUNCTIONS = {
   ask_first_check: "ask a lead mentor to check a FIRST step you've done",
   my_session_places:
     "the members page: sessions asked of you, with where each place stands",
+  coming_up_sessions:
+    "the members page: confirmed sessions with how they fit you and RSVPs",
 };
 const isApiFunction = (f) =>
   f.name === "authenticated_security_definer_function_executable" &&

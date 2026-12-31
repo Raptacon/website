@@ -54,6 +54,14 @@ import Base from "../../layouts/Base.astro";
       </p>
       <div id="asked-list" class="asked-list"></div>
     </section>
+    <section id="coming-up" class="card" hidden>
+      <h2>Coming up</h2>
+      <p class="lede">
+        Group sessions you can join. Come, and a mentor signs off what you
+        finish there.
+      </p>
+      <div id="coming-up-list" class="asked-list"></div>
+    </section>
     <section id="first-waiting" class="card" hidden>
       <h2>Waiting for a lead mentor's check</h2>
       <p class="lede">
@@ -331,6 +339,23 @@ import Base from "../../layouts/Base.astro";
     background: var(--paper);
     color: var(--ink);
   }
+  :global(.ask .pill.not-yet) {
+    background: color-mix(in srgb, var(--muted) 18%, transparent);
+  }
+  :global(.ask ol) {
+    margin: 0;
+    padding-left: 1.3rem;
+    display: grid;
+    gap: 0.15rem;
+  }
+  :global(.ask .label) {
+    font-weight: 600;
+  }
+  :global(.ask .note) {
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.4rem;
+    background: color-mix(in srgb, var(--green) 10%, transparent);
+  }
   :global(.ask .actions button:disabled) {
     opacity: 0.6;
     cursor: wait;
@@ -580,6 +605,15 @@ import Base from "../../layouts/Base.astro";
   } from "../../lib/asked";
   import { sessionRefusal } from "../../lib/sessions";
   import {
+    fitNote,
+    fitPill,
+    goingLine,
+    planSteps,
+    rsvpLine,
+    whoLine,
+    type ComingUp,
+  } from "../../lib/coming-up";
+  import {
     banners,
     DASHBOARD_URL,
     studentLine,
@@ -611,6 +645,7 @@ import Base from "../../layouts/Base.astro";
   const firstStudents = document.getElementById("first-students")!;
   const firstWaiting = document.getElementById("first-waiting")!;
   const askedCard = document.getElementById("asked")!;
+  const comingUpSection = document.getElementById("coming-up")!;
   const signoffLink = document.getElementById("signoff-link")!;
   const sessionsLink = document.getElementById("sessions-link")!;
   const readyCard = document.getElementById("ready")!;
@@ -718,6 +753,102 @@ import Base from "../../layouts/Base.astro";
     askedCard.hidden = !list.length;
   }
 
+  // One confirmed session on the "Coming up" card: when and where, who runs
+  // it, what happens and what it signs off, how it fits a student, and the
+  // RSVP buttons.
+  function comingUpCard(s: ComingUp): HTMLElement {
+    const box = el("article", "", "ask");
+    const head = el("div", "", "ask-head");
+    head.append(el("h3", s.title));
+    const pill = fitPill(s);
+    if (pill)
+      head.append(el("span", pill.text, pill.good ? "pill" : "pill not-yet"));
+    box.append(head, el("p", `${whenLine(s)} · ${whereLine(s)}`, "when"));
+    const who = whoLine(s);
+    if (who) box.append(el("p", who, "small"));
+    if (s.summary) box.append(el("p", s.summary));
+    const steps = planSteps(s);
+    if (steps.length) {
+      const ol = el("ol");
+      ol.append(...steps.map((t) => el("li", t)));
+      box.append(el("p", "What you'll do", "label"), ol);
+    }
+    if (s.signs_off.length) {
+      const p = el("p");
+      p.append(
+        el("span", "Signs off: ", "label"),
+        s.signs_off.map((x) => x.name).join(" · "),
+      );
+      box.append(p);
+    }
+    if (s.board_card_url) {
+      const a = el("a", "The board card");
+      a.href = s.board_card_url;
+      a.target = "_blank";
+      a.rel = "noopener";
+      const p = el("p");
+      p.append(a);
+      box.append(p);
+    }
+    const note = fitNote(s);
+    if (note) box.append(el("p", note, "small"));
+    if (s.note) box.append(el("p", s.note, "note"));
+    const status = rsvpLine(s);
+    if (status) box.append(el("p", status, "small"));
+    const actions = el("div", "", "actions");
+    const problem = el("p", "", "small");
+    problem.setAttribute("role", "status");
+    if (!s.runs && !s.started) {
+      const rsvp = async (answer: "yes" | "no", b: HTMLButtonElement) => {
+        b.disabled = true;
+        const { error } = await supabase.rpc("rsvp_session", {
+          session_id: s.id,
+          answer,
+        });
+        if (error) {
+          b.disabled = false;
+          problem.textContent = sessionRefusal(error.message);
+          return;
+        }
+        void renderComingUp(renderCount);
+      };
+      if (s.rsvp !== "yes") {
+        const yes = el(
+          "button",
+          s.rsvp === "no" ? "I'll be there after all" : "I'll be there",
+        );
+        yes.type = "button";
+        yes.addEventListener("click", () => rsvp("yes", yes));
+        actions.append(yes);
+      }
+      if (s.rsvp !== "no") {
+        const no = el(
+          "button",
+          s.rsvp === "yes" ? "Can't make it after all" : "Can't make it",
+          "secondary",
+        );
+        no.type = "button";
+        no.addEventListener("click", () => rsvp("no", no));
+        actions.append(no);
+      }
+    }
+    const going = goingLine(s);
+    if (going) actions.append(el("span", going, "small"));
+    if (actions.childElementCount) box.append(actions);
+    box.append(problem);
+    return box;
+  }
+
+  async function renderComingUp(renderId: number) {
+    const { data } = await supabase.rpc("coming_up_sessions");
+    if (renderId !== renderCount) return;
+    const list = (data ?? []) as ComingUp[];
+    document
+      .getElementById("coming-up-list")!
+      .replaceChildren(...list.map(comingUpCard));
+    comingUpSection.hidden = !list.length;
+  }
+
   // FIRST steps: a banner for each of theirs left, a parent's line for each
   // student, and for lead mentors, who asked for a check.
   async function renderFirstSteps(renderId: number) {
@@ -823,6 +954,7 @@ import Base from "../../layouts/Base.astro";
       firstStudents.hidden = true;
       firstWaiting.hidden = true;
       askedCard.hidden = true;
+      comingUpSection.hidden = true;
       signoffLink.hidden = true;
       sessionsLink.hidden = true;
       unlinkedNotice.hidden = true;
@@ -1341,6 +1473,8 @@ import Base from "../../layouts/Base.astro";
     void renderFirstSteps(renderId);
     // Sessions they were asked to help run, or said yes to.
     void renderAsked(renderId);
+    // Confirmed sessions anyone can come to.
+    void renderComingUp(renderId);
     // A parent whose student's sign-up doesn't name their email.
     unlinkedNotice.hidden = !person?.parent_unlinked;
     // Mentors and student leads request sessions.
