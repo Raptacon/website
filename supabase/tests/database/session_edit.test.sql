@@ -4,7 +4,7 @@
 -- rolls back at the end.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(9);
+select plan(11);
 
 -- Jordan (programming lead) requests Git day away from the school: Avery
 -- (student, passed Git basics) leads, Riley (programming mentor) is the
@@ -75,13 +75,25 @@ select is(
   (select e ->> 'name' from jsonb_array_elements(public.session_page(current_setting('test.session')::uuid) -> 'places') e
    where e ->> 'place' = 'second_mentor'),
   'Drew Hale', 'asking someone else replaces who hasn''t answered');
-select public.cancel_session(current_setting('test.session')::uuid);
+select throws_like(format($$select public.cancel_session(%L, %L)$$, current_setting('test.session'), repeat('x', 501)),
+  '%session refused (too-long)%', 'a reason is at most 500 characters');
+select public.cancel_session(current_setting('test.session')::uuid, '  The shop is closed for snow.  ');
 select is(
-  (select jsonb_build_object('cancelled', p -> 'cancelled', 'state', p ->> 'state')
+  (select jsonb_build_object('cancelled', p -> 'cancelled', 'state', p ->> 'state', 'reason', p ->> 'cancel_reason')
    from public.session_page(current_setting('test.session')::uuid) p),
-  '{"cancelled": true, "state": "cancelled"}'::jsonb, 'whoever requested it can cancel it');
+  '{"cancelled": true, "state": "cancelled", "reason": "The shop is closed for snow."}'::jsonb,
+  'whoever requested it can cancel it, with a reason the page shows');
 select throws_like($$select public.change_session(current_setting('test.session')::uuid, now() + interval '4 days',
   now() + interval '4 days 1 hour', 'Shop')$$, '%session refused (closed)%', 'a cancelled session can''t change');
+reset role;
+
+-- Posted to Discord, the cancellation goes to the sync with its reason.
+update public.sessions set discord_message_id = 'm-1' where id = current_setting('test.session')::uuid;
+set local role service_role;
+select is(
+  (select e ->> 'cancel_reason' from jsonb_array_elements(public.discord_sessions()) e
+   where e ->> 'id' = current_setting('test.session')),
+  'The shop is closed for snow.', 'the Discord sync gets the reason');
 reset role;
 
 select * from finish();
