@@ -48,6 +48,13 @@ export interface SessionPage {
   plan: { step: string; minutes: number | null }[];
   items: PageItem[];
   runs: boolean;
+  // Requested it, or the lead mentor: may change, re-ask and cancel.
+  manages: boolean;
+  candidates: Record<
+    "leader" | "subject_mentor" | "second_mentor",
+    { id: string; name: string; ccsd: boolean; busy: boolean }[]
+  > | null;
+  capacity: number | null;
   open: boolean;
   people: PagePerson[] | null;
   others: { id: string; name: string }[] | null;
@@ -243,4 +250,53 @@ export function saveLabel(r: Recording): string {
   return signed === 1
     ? "Confirm who came and sign off 1 person"
     : `Confirm who came and sign off ${signed} people`;
+}
+
+// A time as the form's date and time fields show it, in the browser's time
+// zone: { date: "2027-01-09", time: "13:00" }.
+export function localParts(iso: string): { date: string; time: string } {
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return {
+    date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+    time: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
+  };
+}
+
+export interface EditForm {
+  starts_at: Date | null;
+  ends_at: Date | null;
+  place: string;
+  note: string;
+  capacity: string;
+}
+
+// Why the change can't be saved yet, or "" when it can.
+export function editProblem(f: EditForm, now: Date): string {
+  if (!f.starts_at || !f.ends_at)
+    return "Pick the date, and when it starts and ends.";
+  if (f.starts_at <= now) return "Pick a time in the future.";
+  if (f.ends_at <= f.starts_at) return "It ends after it starts.";
+  if (f.ends_at.getTime() - f.starts_at.getTime() > 12 * 3600 * 1000)
+    return "A session is at most 12 hours long.";
+  if (!f.place.trim()) return "Say where it is.";
+  if (f.place.trim().length > 120)
+    return "Say where in at most 120 characters.";
+  if (f.note.trim().length > 500) return "Keep the note under 500 characters.";
+  const cap = f.capacity.trim();
+  if (cap && !/^\d+$/.test(cap))
+    return "The limit is a whole number, or leave it empty.";
+  if (cap && (Number(cap) < 1 || Number(cap) > 200))
+    return "The limit is between 1 and 200.";
+  return "";
+}
+
+// Whether the change moves the session, which asks everyone in it again.
+export function movesTime(page: SessionPage, f: EditForm): boolean {
+  return (
+    !!f.starts_at &&
+    !!f.ends_at &&
+    (f.starts_at.getTime() !== new Date(page.starts_at).getTime() ||
+      f.ends_at.getTime() !== new Date(page.ends_at).getTime())
+  );
 }
