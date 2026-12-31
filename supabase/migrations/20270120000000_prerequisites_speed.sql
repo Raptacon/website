@@ -5,7 +5,9 @@
 -- student and session), about 840,000 calls and 11 seconds per page load.
 -- done_items reads what a person has passed once; prerequisites and
 -- session_fit check against that list, and the catalog computes each fit
--- once.
+-- once. Each skill's prerequisite chain is the same for everyone, so it's
+-- worked out once whenever the skills, trees or tiers change
+-- (private.skill_chains) instead of on every check.
 
 -- Every item person counts as having passed, the same test as ever_done:
 -- passed before (skill_ever), complete in the roster's status, or their
@@ -34,8 +36,84 @@ $$;
 
 revoke execute on function private.done_items(uuid) from public, anon, authenticated;
 
--- As in 20270106000000_lead_mentor_and_chain.sql, checking the chain against
--- done_items.
+-- Every skill's prerequisites down the whole chain (ADR 0008), as
+-- private.prerequisites walks it: the item's own and its home tree's, the
+-- tier requirements for its tier and below (grp 2), and below each of
+-- those, its own and its home tree's. depth, grp and ord order them,
+-- nearest first; a skill reached several ways keeps its nearest.
+create table private.skill_chains (
+  item_id text not null,
+  req_id text not null,
+  depth integer not null,
+  grp integer not null,
+  ord bigint not null,
+  primary key (item_id, req_id)
+);
+revoke all on private.skill_chains from public, anon, authenticated;
+
+create function private.refresh_skill_chains()
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  delete from private.skill_chains;
+  insert into private.skill_chains (item_id, req_id, depth, grp, ord)
+  with recursive seeds (item_id, req, grp, ord) as (
+    select it.id, q.req, 1, q.ord
+    from public.skill_items it
+    left join private.skill_trees tree on tree.id = it.tree_id
+    cross join unnest(it.requires || coalesce(tree.requires, '{}')) with ordinality as q (req, ord)
+    union all
+    select it.id, i.id, 2, i.sort_order
+    from public.skill_items it
+    join private.skill_tiers st on it.tier is not null and st.id <= it.tier
+    cross join unnest(st.requires_trees) as rt (tree_id)
+    join public.skill_items i on rt.tree_id = any (i.trees)
+  ),
+  chain (item_id, req, depth, grp, ord, path) as (
+    select s.item_id, s.req, 1, s.grp, s.ord::bigint, array[s.item_id]
+    from seeds s
+    union all
+    select c.item_id, r.req, c.depth + 1, c.grp, c.ord, c.path || c.req
+    from chain c
+    join public.skill_items ci on ci.id = c.req
+    left join private.skill_trees ct on ct.id = ci.tree_id
+    cross join lateral unnest(ci.requires || coalesce(ct.requires, '{}')) as r (req)
+    where not (c.req = any (c.path)) and c.depth < 25
+  )
+  select c.item_id, c.req, min(c.depth), min(c.grp), min(c.ord)
+  from chain c
+  where c.req <> c.item_id and not (c.req = any (c.path[2:]))
+  group by c.item_id, c.req
+$$;
+revoke execute on function private.refresh_skill_chains() from public, anon, authenticated;
+
+-- Any change to the skills, trees or tiers works the chains out again.
+create function private.skill_chains_changed()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform private.refresh_skill_chains();
+  return null;
+end
+$$;
+revoke execute on function private.skill_chains_changed() from public, anon, authenticated;
+
+create trigger skill_chains_refresh after insert or update or delete or truncate on public.skill_items
+  for each statement execute function private.skill_chains_changed();
+create trigger skill_chains_refresh after insert or update or delete or truncate on private.skill_trees
+  for each statement execute function private.skill_chains_changed();
+create trigger skill_chains_refresh after insert or update or delete or truncate on private.skill_tiers
+  for each statement execute function private.skill_chains_changed();
+
+select private.refresh_skill_chains();
+
+-- As in 20270106000000_lead_mentor_and_chain.sql, reading the chain from
+-- skill_chains and checking it against done_items.
 create or replace function private.prerequisites(item public.skill_items, person uuid)
 returns jsonb
 language plpgsql
@@ -56,33 +134,11 @@ begin
   -- requirements for this tier and the ones below it, and below each of
   -- those, its own and its home tree's prerequisites, down the chain.
   missing := array(
-    with recursive seeds (req, grp, ord) as (
-      select q.req, 1, q.ord
-      from unnest(item.requires || coalesce(tree.requires, '{}')) with ordinality as q (req, ord)
-      union all
-      select i.id, 2, i.sort_order
-      from private.skill_tiers st
-      cross join unnest(st.requires_trees) as rt (tree_id)
-      join public.skill_items i on rt.tree_id = any (i.trees)
-      where item.tier is not null and st.id <= item.tier
-    ),
-    chain (req, depth, grp, ord, path) as (
-      select s.req, 1, s.grp, s.ord::bigint, array[item.id]
-      from seeds s
-      union all
-      select r.req, c.depth + 1, c.grp, c.ord, c.path || c.req
-      from chain c
-      join public.skill_items ci on ci.id = c.req
-      left join private.skill_trees ct on ct.id = ci.tree_id
-      cross join lateral unnest(ci.requires || coalesce(ct.requires, '{}')) as r (req)
-      where not (c.req = any (c.path)) and c.depth < 25
-    )
-    select coalesce(i.name, c.req)
-    from chain c
-    left join public.skill_items i on i.id = c.req
-    where c.req <> item.id and not (c.req = any (c.path[2:])) and not (c.req = any (done))
-    group by c.req, i.name
-    order by min(c.depth), min(c.grp), min(c.ord), c.req
+    select coalesce(i.name, c.req_id)
+    from private.skill_chains c
+    left join public.skill_items i on i.id = c.req_id
+    where c.item_id = item.id and not (c.req_id = any (done))
+    order by c.depth, c.grp, c.ord, c.req_id
   );
 
   select coalesce(h.all_time_hours, 0) into hours from public.person_hours h where h.person_id = person;
@@ -114,12 +170,6 @@ begin
   );
 end
 $$;
-
--- The chain is a few dozen rows: follow each link by index. A hash join
--- would hash every skill on each call, half of its cost on the sessions
--- page.
-alter function private.prerequisites(public.skill_items, uuid) set enable_hashjoin = off;
-alter function private.prerequisites(public.skill_items, uuid) set enable_mergejoin = off;
 
 -- As in 20270111000000_session_screens.sql, checking against done_items.
 create or replace function private.session_fit(signs_off jsonb, person uuid)
