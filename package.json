@@ -25,14 +25,14 @@
     "signoff-cases": "node scripts/signoff-cases.mjs"
   },
   "dependencies": {
-    "@supabase/supabase-js": "2.120.0",
-    "astro": "7.5.1"
+    "@supabase/supabase-js": "2.120.1",
+    "astro": "7.5.2"
   },
   "devDependencies": {
-    "prettier": "3.10.2",
+    "prettier": "3.10.3",
     "prettier-plugin-astro": "1.1.2",
-    "supabase": "3.6.0",
-    "wrangler": "4.173.1"
+    "supabase": "3.7.0",
+    "wrangler": "4.176.0"
   },
   "engines": {
     "node": ">=26.13.1"
